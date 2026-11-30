@@ -177,13 +177,6 @@ export async function middleware(req: NextRequest) {
     url.pathname.startsWith('/reset-password') ||
     url.pathname.startsWith('/magic-link')
 
-  // Podmnožina isAuthPage, ze které se přihlášený uživatel přesměruje na /dashboard.
-  // Reset/obnova hesla musí zůstat dostupná i se stále platnou (např. starou) session —
-  // jinak middleware odkopne uživatele zpátky na dashboard dřív, než stihne heslo změnit.
-  const isLoginOnlyPage =
-    url.pathname.startsWith('/auth') ||
-    url.pathname.startsWith('/login')
-
   const isPublicPage =
     url.pathname === '/' ||
     url.pathname.startsWith('/api/webhooks') ||
@@ -210,13 +203,10 @@ export async function middleware(req: NextRequest) {
     return toSignin(req, url)
   }
 
-  if (token && !token.isDemo && isLoginOnlyPage) {
-    // Přihlášený na login stránce → kam chtěl (callbackUrl, jen vlastní relativní cesta), jinak nástěnka
-    const cb = req.nextUrl.searchParams.get('callbackUrl')
-    const ok = cb && cb.startsWith('/') && !cb.startsWith('//') && !cb.startsWith('/\\') && !cb.startsWith('/auth')
-    const dest = new URL(ok ? cb : '/dashboard', req.nextUrl.origin)
-    return NextResponse.redirect(dest)
-  }
+  // Přihlášeného z login stránky NEpřesměrovávat tady: middleware vidí jen dekódovatelné JWT,
+  // ne jestli session ještě platí (změna hesla, deaktivace → jwt callback ji odmítne). Layout
+  // by ho poslal zpět na /auth/signin a vznikla smyčka ERR_TOO_MANY_REDIRECTS (2026-11-30).
+  // Přesměrování dělá app/auth/signin/page.tsx přes getServerSession (s plnou kontrolou).
 
   // ── Technický pohled (bez obchodu) — hrubý filtr obchodních stránek ─────────
   // Jemná kontrola (rozsah zakázek, nákupky, sklad, servis…) je v každé stránce/API

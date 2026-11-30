@@ -6,7 +6,7 @@ import SigninForm from './SigninForm'
 
 /** Návrat po přihlášení jen na vlastní relativní cestu (např. OAuth souhlas /oauth/authorize) */
 function bezpecnyNavrat(v: unknown): string | null {
-  return typeof v === 'string' && v.startsWith('/') && !v.startsWith('//') && !v.startsWith('/\\') ? v : null
+  return typeof v === 'string' && v.startsWith('/') && !v.startsWith('//') && !v.startsWith('/\\') && !v.startsWith('/auth') && !v.startsWith('/login') ? v : null
 }
 
 export default async function SigninPage({ searchParams }: { searchParams: { callbackUrl?: string; email?: string; reason?: string } }) {
