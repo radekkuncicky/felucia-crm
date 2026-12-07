@@ -8,6 +8,7 @@ import { sweepVykazPripominky } from '../lib/vykazPripominka'
 import { sweepNabidkyFollowUp } from './followupy'
 import { sweepKpiTydenniSouhrn } from './kpiSouhrn'
 import { sweepRevizeNaradi } from './naradiRevize'
+import { sweepTerminyVozidel } from '../lib/vozovyPark'
 import { abraKonfigurace } from '../lib/abra/flexi'
 import { synchronizujAbra } from '../lib/abra/sync'
 import { QUEUE_WEBHOOK_SWEEP, QUEUE_WEBHOOK_DELIVER, type WebhookJob } from '../lib/webhooks'
@@ -23,6 +24,7 @@ import { QUEUE_WEBHOOK_SWEEP, QUEUE_WEBHOOK_DELIVER, type WebhookJob } from '../
  *  - webhook-deliver   doručení jedné události na jeden endpoint
  *  - kpi-tydenni-souhrn  pondělí 7:00 Europe/Prague, souhrn KPI vedení jednatelům
  *  - naradi-revize   7:15 Europe/Prague, revize nářadí za 14 dní / dnes (výbava technika)
+ *  - vozidla-terminy 7:20 Europe/Prague, STK/pojištění/známka/servis za 30 a 14 dní / dnes (vozový park)
  *  - abra-sync         každých 30 min 6–20 h, vydané faktury z ABRA Flexi (jen čtení), když je v .env
  */
 
@@ -125,6 +127,15 @@ async function main() {
   await boss.work(QUEUE_NARADI_REVIZE, async () => {
     const n = await sweepRevizeNaradi(prisma)
     if (n > 0) console.log(`[naradi-revize] upozornění na ${n} revizí nářadí`)
+  })
+
+  const QUEUE_VOZIDLA_TERMINY = 'vozidla-terminy'
+  await boss.createQueue(QUEUE_VOZIDLA_TERMINY)
+  await boss.schedule(QUEUE_VOZIDLA_TERMINY, '20 7 * * *', {}, { tz: 'Europe/Prague' })
+
+  await boss.work(QUEUE_VOZIDLA_TERMINY, async () => {
+    const n = await sweepTerminyVozidel(prisma)
+    if (n > 0) console.log(`[vozidla-terminy] upozornění na ${n} termínů aut`)
   })
 
   const QUEUE_ABRA_SYNC = 'abra-sync'

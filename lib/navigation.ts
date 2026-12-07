@@ -8,7 +8,7 @@ import { getPlanLimits } from './planLimits'
 
 export type NavIconKey =
   | 'home' | 'calendar' | 'users' | 'bell' | 'briefcase' | 'document' | 'clipboard' | 'warehouse'
-  | 'wrench' | 'chart' | 'target' | 'box' | 'activity' | 'contract' | 'cog' | 'folder' | 'key' | 'plus' | 'mapPin' | 'clock'
+  | 'wrench' | 'chart' | 'target' | 'box' | 'activity' | 'contract' | 'cog' | 'folder' | 'key' | 'plus' | 'mapPin' | 'clock' | 'car'
 
 export interface NavItem {
   id: string
@@ -50,6 +50,8 @@ export interface NavFlags {
   zakazky: boolean
   protokoly: boolean
   sklad: boolean
+  /** Vozový park (termíny aut) — stejné oprávnění jako sklad */
+  vozidla: boolean
   /** Práce techniků (výkazy hodin/km) — náklady, tedy jen s financeNakupky */
   vykazy: boolean
   dokumenty: boolean
@@ -72,6 +74,7 @@ export function navFlags({ perms, plan, orgSettings, isSuperAdmin }: NavCtx): Na
     zakazky: perms.zakazky !== 'ZADNE',
     protokoly: technik || perms.zakazkySchvalovani,
     sklad: perms.sklad !== 'ZADNY',
+    vozidla: !technik && perms.sklad !== 'ZADNY',
     vykazy: !technik && perms.financeNakupky,
     // Dokumenty a analýzy jsou v middleware obchodní prefixy — technik je nevidí
     dokumenty: !technik && !!org.modulDokumenty,
@@ -93,6 +96,7 @@ const I = {
   predavaky: { id: 'predavaky', href: '/predavaky', label: 'Předávací protokoly', shortLabel: 'Protokoly', icon: 'contract' },
   vykazy: { id: 'vykazy', href: '/vykazy', label: 'Práce techniků', icon: 'clock' },
   sklad: { id: 'sklad', href: '/sklad', label: 'Sklad', icon: 'warehouse' },
+  vozidla: { id: 'vozidla', href: '/vozidla', label: 'Vozidla', icon: 'car' },
   servis: { id: 'servis', href: '/servis', label: 'Přehled', shortLabel: 'Servis', icon: 'wrench', exact: true },
   servisZakazky: { id: 'servis-zakazky', href: '/servis/zakazky', label: 'Servisní akce', icon: 'wrench' },
   servisPlan: { id: 'servis-plan', href: '/servis/plan', label: 'Plán servisů', icon: 'calendar' },
@@ -134,7 +138,7 @@ export function sidebarSections(ctx: NavCtx): NavSection[] {
   return [
     ...section('zaklad', undefined, pick([[true, I.dashboard], [true, I.calendar], [f.obchod, I.clients]])),
     ...section('obchod', 'Obchod', pick([[f.leady, I.leady], [f.obchod, I.deals], [f.obchod, I.quotes]])),
-    ...section('realizace', 'Realizace', pick([[f.zakazky, I.zakazky], [f.protokoly, I.predavaky], [f.vykazy, I.vykazy], [f.sklad, I.sklad]])),
+    ...section('realizace', 'Realizace', pick([[f.zakazky, I.zakazky], [f.protokoly, I.predavaky], [f.vykazy, I.vykazy], [f.sklad, I.sklad], [f.vozidla, I.vozidla]])),
     ...section('servis', 'Servis', pick([
       [f.servis, I.servis], [f.servis, I.servisZakazky], [f.servis, I.servisPlan], [f.servis, I.servisPortfolio],
     ])),

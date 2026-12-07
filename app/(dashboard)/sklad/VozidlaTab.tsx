@@ -22,7 +22,7 @@ type Inventura = {
 }
 type Karta = { vozidlo: Vozidlo; zasoba: Zasoba[]; pohyby: Pohyb[]; prevodky: PrevodkaWeb[]; inventury: Inventura[] }
 
-function VozidloForm({ vozidlo, uzivatele, onClose, onSaved }: { vozidlo: Vozidlo | null; uzivatele: Uzivatel[]; onClose: () => void; onSaved: () => void }) {
+export function VozidloForm({ vozidlo, uzivatele, onClose, onSaved }: { vozidlo: Vozidlo | null; uzivatele: Uzivatel[]; onClose: () => void; onSaved: () => void }) {
   const [nazev, setNazev] = useState(vozidlo?.nazev ?? '')
   const [spz, setSpz] = useState(vozidlo?.spz ?? '')
   const [ridicId, setRidicId] = useState(vozidlo?.ridic?.id ?? '')

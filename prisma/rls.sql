@@ -325,6 +325,18 @@ DROP POLICY IF EXISTS org_rls ON "vozidla";
 CREATE POLICY org_rls ON "vozidla" FOR ALL TO nanto_app
   USING ("orgId" = current_setting('app.org_id', true)) WITH CHECK ("orgId" = current_setting('app.org_id', true));
 
+-- VozidloKm
+ALTER TABLE "vozidlo_km" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_rls ON "vozidlo_km";
+CREATE POLICY org_rls ON "vozidlo_km" FOR ALL TO nanto_app
+  USING ("orgId" = current_setting('app.org_id', true)) WITH CHECK ("orgId" = current_setting('app.org_id', true));
+
+-- VozidloZavada
+ALTER TABLE "vozidlo_zavady" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_rls ON "vozidlo_zavady";
+CREATE POLICY org_rls ON "vozidlo_zavady" FOR ALL TO nanto_app
+  USING ("orgId" = current_setting('app.org_id', true)) WITH CHECK ("orgId" = current_setting('app.org_id', true));
+
 -- VykazFakturace
 ALTER TABLE "vykaz_fakturace" ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS org_rls ON "vykaz_fakturace";

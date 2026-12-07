@@ -72,6 +72,8 @@ export const TENANT_MODELS = new Set([
   'VykazPrace',
   'VykazFakturace',
   'Vozidlo',
+  'VozidloKm',
+  'VozidloZavada',
   'Prevodka',
   'PrevodkaPolozka',
   'SkladInventura',

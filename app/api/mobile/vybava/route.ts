@@ -3,6 +3,8 @@ import { orgPrisma } from '@/lib/orgPrisma'
 import { vybavaSession } from '@/lib/vybavaMobile'
 import { vozidloUzivatele, zasobaVozidla, pohybyVozidla, prevodkaInclude, serializePrevodka, nazevSkladu } from '@/lib/vybava'
 import { naradiInclude, serializeNaradi, protokolInclude, serializeProtokol } from '@/lib/vybavaApi'
+import { terminyVozidla, zavadaInclude, serializeZavada } from '@/lib/vozovyPark'
+import { signUploadUrl } from '@/lib/uploadSign'
 
 export { OPTIONS } from '@/lib/vybavaMobile'
 
@@ -15,7 +17,7 @@ export async function GET(req: Request) {
   const db = orgPrisma(orgId)
 
   const vozidlo = await vozidloUzivatele(orgId, userId)
-  const [zasoba, pohyby, prevodky, inventura, naradi, protokoly, tymCekajici] = await Promise.all([
+  const [zasoba, pohyby, prevodky, inventura, naradi, protokoly, tymCekajici, zavady] = await Promise.all([
     vozidlo ? zasobaVozidla(orgId, vozidlo.id) : [],
     vozidlo ? pohybyVozidla(orgId, vozidlo.id, 30) : [],
     vozidlo
@@ -39,12 +41,23 @@ export async function GET(req: Request) {
           db.skladInventura.count({ where: { orgId, stav: 'ODESLANA' } }),
         ]).then(([a, b]) => a + b)
       : 0,
+    vozidlo
+      ? db.vozidloZavada.findMany({ where: { orgId, vozidloId: vozidlo.id, stav: 'OTEVRENA' }, include: zavadaInclude, orderBy: { vytvoreno: 'desc' } })
+      : [],
   ])
 
   return NextResponse.json({
     jeSpravce,
     tymCekajici,
-    vozidlo: vozidlo ? { id: vozidlo.id, nazev: vozidlo.nazev, spz: vozidlo.spz, popis: nazevSkladu(vozidlo) } : null,
+    vozidlo: vozidlo
+      ? {
+          id: vozidlo.id, nazev: vozidlo.nazev, spz: vozidlo.spz, popis: nazevSkladu(vozidlo),
+          // vozový park (v1.3): termíny auta, stav km, otevřené závady — starší appky pole ignorují
+          terminy: terminyVozidla(vozidlo),
+          stavKm: vozidlo.stavKm, stavKmDatum: vozidlo.stavKmDatum?.toISOString() ?? null,
+          zavady: zavady.map(z => serializeZavada(z, signUploadUrl)),
+        }
+      : null,
     zasoba,
     pohyby,
     prevodky: prevodky.map(serializePrevodka),

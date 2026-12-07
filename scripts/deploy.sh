@@ -25,7 +25,8 @@ else
 fi
 
 echo "==> Build"
-$RUN_AS bash -c "cd '$PWD' && npm run build"
+# Výchozí heap Node na build nestačí (OOM 2026-12-08) — 4 GB z 8 GB RAM
+$RUN_AS bash -c "cd '$PWD' && NODE_OPTIONS=--max-old-space-size=4096 npm run build"
 
 echo "==> Restart PM2 (web + worker)"
 $RUN_AS bash -c "cd '$PWD' && pm2 startOrRestart ecosystem.config.js --update-env"

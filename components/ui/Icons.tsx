@@ -157,6 +157,10 @@ export const IconWarehouse = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M20 7l-8-4-8 4m16 0v10a2 2 0 01-2 2H6a2 2 0 01-2-2V7m16 0l-8 4-8-4m0 5l8 4 8-4" /></svg>
 )
 
+export const IconCar = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}><path d="M5 17H3v-5l2-5h10l4 5h2v5h-2M5 17a2 2 0 104 0M5 17a2 2 0 114 0m6 0a2 2 0 104 0m-4 0a2 2 0 114 0m-10 0h6M3 12h16" /></svg>
+)
+
 export const IconSearch = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base(p)}><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
 )
