@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { orgPrisma } from '@/lib/orgPrisma'
-import { getMobileOrWebSession, requireTechnikOrAdmin, canAccessZakazka, klientAdresa, toAbsoluteUrl, gpsStavby } from '@/lib/mobile-helpers'
+import { getMobileOrWebSession, requireTechnikOrAdmin, canAccessZakazka, readAccessZakazka, klientAdresa, toAbsoluteUrl, gpsStavby } from '@/lib/mobile-helpers'
 import { UKOL_ORDER_BY, UKOL_SELECT } from '@/lib/zakazkaUkol'
 
 export async function GET(req: Request, { params }: { params: { id: string } }) {
@@ -11,7 +11,9 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   const authErr = requireTechnikOrAdmin(session)
   if (authErr) return authErr
 
-  if (!(await canAccessZakazka(session!, params.id))) {
+  // dokončené zakázky firmy jdou otevřít i nepřiděleným technikům — jen ke čtení (archiv Hotovo)
+  const pristup = await readAccessZakazka(session!, params.id)
+  if (!pristup) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 
@@ -72,6 +74,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     kdykoliv: zakazka.kdykoliv,
     poznamka: zakazka.poznamka,
     vytvoreno: zakazka.vytvoreno,
+    jenCteni: pristup.jenCteni,
     klient: {
       id: zakazka.klient.id,
       jmeno: zakazka.klient.jmeno,

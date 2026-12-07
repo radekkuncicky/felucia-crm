@@ -54,6 +54,7 @@ function ZakazkaRadek({ z }: { z: PraceZakazka }) {
                       <td className="py-1 pr-3 whitespace-nowrap text-muted">{formatDate(r.datum)}</td>
                       <td className="py-1 pr-3 text-fg">
                         {r.typ === 'POLOZKA' ? r.popis : `Výjezd · ${h(r.hodiny)} · ${r.km} km`}
+                        {r.mimoPrideleni && <span className="ml-1.5 inline-block rounded bg-surface-3 px-1.5 py-0.5 text-[11px] font-medium text-muted align-middle" title="Technik na zakázce nebyl přidělený — zapsal si hodiny sám">mimo přidělení</span>}
                         {r.poznamka && <span className="block text-muted">{r.poznamka}</span>}
                       </td>
                       <td className="py-1 pr-3 whitespace-nowrap text-muted">{r.vyfakturovano ? 'uzavřeno' : 'otevřené'}</td>

@@ -119,6 +119,7 @@ export function serializeZaznam(z: VykazSInclude) {
     chybiSazba: chybiSazbaZaznamu(z),
     vyfakturovano: !!z.fakturaceId,
     fakturaceId: z.fakturaceId,
+    mimoPrideleni: z.mimoPrideleni,
     zakazka: zakazkaZaznamu(z),
   }
 }
@@ -241,11 +242,12 @@ export type VykazZakazkyTechnik = {
   soucty: VykazSoucty
   vyfakturovano: number
   pocetVyfakturovano: number
-  zaznamy: { id: string; typ: 'VYJEZD' | 'POLOZKA'; datum: Date; hodiny: number; km: number; popis: string | null; poznamka: string | null; castka: number; chybiSazba: boolean; vyfakturovano: boolean }[]
+  zaznamy: { id: string; typ: 'VYJEZD' | 'POLOZKA'; datum: Date; hodiny: number; km: number; popis: string | null; poznamka: string | null; castka: number; chybiSazba: boolean; vyfakturovano: boolean; mimoPrideleni: boolean }[]
 }
 
 type VykazZakazkyDb = VykazRadekDb & {
   id: string; userId: string; datum: Date; popis: string | null; poznamka: string | null; fakturaceId: string | null
+  mimoPrideleni: boolean
   user: { jmeno: string }
 }
 
@@ -265,6 +267,7 @@ export function vykazZakazkyPoTechnicich(zaznamy: VykazZakazkyDb[]): VykazZakazk
         zaznamy: zz.map(z => ({
           id: z.id, typ: z.typ, datum: z.datum, hodiny: num(z.hodiny), km: z.km,
           popis: z.popis, poznamka: z.poznamka, castka: castkaZaznamu(z), chybiSazba: chybiSazbaZaznamu(z), vyfakturovano: !!z.fakturaceId,
+          mimoPrideleni: z.mimoPrideleni,
         })),
       }
     })
@@ -294,6 +297,8 @@ export function zpravaUzavreni(jmeno: string, cislo: number, s: { hodiny: number
 export type PrehledZaznam = {
   id: string; typ: 'VYJEZD' | 'POLOZKA'; datum: string; hodiny: number; km: number
   popis: string | null; poznamka: string | null; castka: number; chybiSazba: boolean
+  /** technik na zakázce nebyl přidělený (zápis „na libovolnou zakázku“ z appky) */
+  mimoPrideleni: boolean
   zakazka: { druh: 'ZAKAZKA' | 'SERVIS'; id: string; cislo: string; nazev: string }
 }
 
@@ -349,7 +354,7 @@ export function prehledTechniku(
         zaznamy: serazene.map(z => ({
           id: z.id, typ: z.typ, datum: z.datum.toISOString().slice(0, 10), hodiny: num(z.hodiny), km: z.km,
           popis: z.popis, poznamka: z.poznamka, castka: castkaZaznamu(z), chybiSazba: chybiSazbaZaznamu(z),
-          zakazka: zakazkaZaznamu(z),
+          mimoPrideleni: z.mimoPrideleni, zakazka: zakazkaZaznamu(z),
         })),
         posledni: p ? {
           cislo: p.cislo, obdobiDo: p.obdobiDo.toISOString().slice(0, 10),
@@ -411,7 +416,7 @@ export function prehledPrace(zaznamy: PraceDb[]): PraceTechnik[] {
               .map(z => ({
                 id: z.id, typ: z.typ, datum: z.datum.toISOString().slice(0, 10), hodiny: num(z.hodiny), km: z.km,
                 popis: z.popis, poznamka: z.poznamka, castka: castkaZaznamu(z), chybiSazba: chybiSazbaZaznamu(z),
-                zakazka: zakazkaZaznamu(z), vyfakturovano: !!z.fakturaceId,
+                mimoPrideleni: z.mimoPrideleni, zakazka: zakazkaZaznamu(z), vyfakturovano: !!z.fakturaceId,
               })),
           }))
           .sort(podleCastky),

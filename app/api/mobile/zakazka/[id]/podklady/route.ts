@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { orgPrisma } from '@/lib/orgPrisma'
-import { getMobileOrWebSession, requireTechnikOrAdmin, canAccessZakazka, toAbsoluteUrl } from '@/lib/mobile-helpers'
+import { getMobileOrWebSession, requireTechnikOrAdmin, readAccessZakazka, toAbsoluteUrl } from '@/lib/mobile-helpers'
 import { nactiZamereniPrehled } from '@/lib/zamereniPrehled'
 
 // Podklady technika: pokyny + dokumenty zakázky; z obchodu (OP) navíc fotky
@@ -14,7 +14,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   const authErr = requireTechnikOrAdmin(session)
   if (authErr) return authErr
 
-  if (!(await canAccessZakazka(session!, params.id))) {
+  if (!(await readAccessZakazka(session!, params.id))) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   }
 

@@ -209,20 +209,34 @@ describe('API výkazu', () => {
     servisZaznamId = z.id
   })
 
-  it('cíl: právě jedno, a jen v rozsahu technika', async () => {
+  it('cíl: právě jedno; nepřidělená zakázka firmy projde jako „mimo přidělení“, cizí org ne', async () => {
     login(technikId)
     expect((await vykazPost(req('POST', { datum: DNES, hodiny: 1 }))).status).toBe(400)
     expect((await vykazPost(req('POST', { zakazkaId, servisniZakazkaId: servisId, datum: DNES, hodiny: 1 }))).status).toBe(400)
 
+    // vlastní přidělená → bez štítku
+    const vlastni = await prisma.vykazPrace.findUnique({ where: { id: vyjezdId } })
+    expect(vlastni?.mimoPrideleni).toBe(false)
+
+    // technik, který na zakázce není (zapomněl / pomáhal kolegovi) — od 2026-12-07 smí, se štítkem
     login(cizíTechnikId)
-    expect((await vykazPost(req('POST', { zakazkaId, datum: DNES, hodiny: 1, km: 0 }))).status).toBe(403)
-    expect((await vykazPost(req('POST', { servisniZakazkaId: servisId, datum: DNES, hodiny: 1 }))).status).toBe(403)
+    const rz = await vykazPost(req('POST', { zakazkaId, datum: DNES, hodiny: 1, km: 0 }))
+    expect(rz.status).toBe(201)
+    expect((await rz.json()).mimoPrideleni).toBe(true)
+    const rs = await vykazPost(req('POST', { servisniZakazkaId: servisId, datum: DNES, hodiny: 1 }))
+    expect(rs.status).toBe(201)
+    expect((await rs.json()).mimoPrideleni).toBe(true)
+    // GET vrací jen vlastní záznamy
+    const g = await (await vykazGet(req('GET', undefined, `http://test?zakazkaId=${zakazkaId}`))).json()
+    expect(g.zaznamy).toHaveLength(1)
+    await prisma.vykazPrace.deleteMany({ where: { orgId, userId: cizíTechnikId } })
+    expect((await vykazPost(req('POST', { zakazkaId: 'neexistuje', datum: DNES, hodiny: 1 }))).status).toBe(404)
     // cizí záznam nejde upravit ani smazat
     expect((await zaznamPatch(req('PATCH', { datum: DNES, hodiny: 8 }), { params: { id: vyjezdId } })).status).toBe(404)
     expect((await zaznamDelete(req('DELETE'), { params: { id: vyjezdId } })).status).toBe(404)
 
     login(technik2OrgId, org2Id)
-    expect((await vykazPost(req('POST', { zakazkaId, datum: DNES, hodiny: 1 }))).status).toBe(403)
+    expect((await vykazPost(req('POST', { zakazkaId, datum: DNES, hodiny: 1 }))).status).toBe(404)
     const s = await (await souhrnGet(req('GET'))).json()
     expect(s.zaznamy).toHaveLength(0)
   })

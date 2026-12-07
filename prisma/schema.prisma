@@ -2351,6 +2351,8 @@ model VykazPrace {
   popis             String?
   castka            Decimal? @db.Decimal(10, 2)
   poznamka          String?
+  /// technik nebyl v době zápisu na zakázku/servis přidělený (zápis „na libovolnou zakázku“ z appky)
+  mimoPrideleni     Boolean  @default(false)
   fakturaceId       String?
   vytvoreno         DateTime @default(now())
   upraveno          DateTime @updatedAt

@@ -3,18 +3,34 @@ import { orgPrisma } from '@/lib/orgPrisma'
 import {
   getMobileOrWebSession, requireTechnikOrAdmin, canAccessZakazka, canAccessServisniZakazka, type MobileSession,
 } from '@/lib/mobile-helpers'
+import { getPerms } from '@/lib/permissions'
 import { VYKAZ_INCLUDE, parseVykazVstup, serializeZaznam } from '@/lib/vykazPrace'
 
-/** Cíl záznamu: právě jedno z zakazkaId / servisniZakazkaId, v rozsahu uživatele */
+/**
+ * Cíl záznamu: právě jedno z zakazkaId / servisniZakazkaId. Od 2026-12-07 jde zapsat na
+ * KTEROUKOLI zakázku/servis firmy (technik zapomněl, pomáhal kolegovi…) — když na ní uživatel
+ * není přidělený, záznam dostane `mimoPrideleni` a manažer to vidí na webu. Vrací se jen
+ * vlastní záznamy, takže čtení cizí zakázky přes GET nic neprozradí.
+ */
 async function resolveCil(
   session: MobileSession, zakazkaId: unknown, servisniZakazkaId: unknown,
-): Promise<{ zakazkaId: string | null; servisniZakazkaId: string | null } | NextResponse> {
+): Promise<{ zakazkaId: string | null; servisniZakazkaId: string | null; mimoPrideleni: boolean } | NextResponse> {
   const z = typeof zakazkaId === 'string' && zakazkaId ? zakazkaId : null
   const s = typeof servisniZakazkaId === 'string' && servisniZakazkaId ? servisniZakazkaId : null
   if (!!z === !!s) return NextResponse.json({ error: 'Zadej zakázku nebo servisní výjezd' }, { status: 400 })
-  const ok = z ? await canAccessZakazka(session, z) : await canAccessServisniZakazka(session, s!)
-  if (!ok) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
-  return { zakazkaId: z, servisniZakazkaId: s }
+  const { orgId } = session.user
+  const perms = getPerms(session.user)
+  const db = orgPrisma(orgId)
+  if (z) {
+    if (perms.zakazky === 'ZADNE') return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    const existuje = await db.zakazka.findFirst({ where: { id: z, orgId }, select: { id: true } })
+    if (!existuje) return NextResponse.json({ error: 'Zakázka nenalezena' }, { status: 404 })
+    return { zakazkaId: z, servisniZakazkaId: null, mimoPrideleni: !(await canAccessZakazka(session, z)) }
+  }
+  if (perms.servis === 'ZADNY') return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+  const existuje = await db.servisniZakazka.findFirst({ where: { id: s!, orgId }, select: { id: true } })
+  if (!existuje) return NextResponse.json({ error: 'Servisní výjezd nenalezen' }, { status: 404 })
+  return { zakazkaId: null, servisniZakazkaId: s, mimoPrideleni: !(await canAccessServisniZakazka(session, s!)) }
 }
 
 // GET /api/mobile/vykaz?zakazkaId=… | ?servisniZakazkaId=… — moje záznamy na zakázce
@@ -77,7 +93,8 @@ export async function POST(req: Request) {
 
   const zaznam = await db.vykazPrace.create({
     data: {
-      orgId, userId, ...cil,
+      orgId, userId,
+      zakazkaId: cil.zakazkaId, servisniZakazkaId: cil.servisniZakazkaId, mimoPrideleni: cil.mimoPrideleni,
       typ: vstup.typ, datum: vstup.datum, hodiny: vstup.hodiny, km: vstup.km,
       sazbaHodina, sazbaKm, popis: vstup.popis, castka: vstup.castka, poznamka: vstup.poznamka,
     },

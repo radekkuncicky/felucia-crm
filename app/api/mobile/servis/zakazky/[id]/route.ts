@@ -5,6 +5,7 @@ import {
   getMobileOrWebSession,
   requireTechnikOrAdmin,
   canAccessServisniZakazka,
+  readAccessServisniZakazka,
   klientAdresa,
 } from '@/lib/mobile-helpers'
 import { updateServisniZakazka } from '@/lib/servisZakazkaService'
@@ -12,21 +13,27 @@ import { updateServisniZakazka } from '@/lib/servisZakazkaService'
 // Stavy, do kterých smí technik zakázku přepnout z mobilu (žádné fakturační).
 const POVOLENE_STAVY = ['NAPLANOVANA', 'PROBIHA', 'CEKA', 'DOKONCENA'] as const
 
-async function guard(req: Request, id: string) {
+async function guard(req: Request, id: string, jenCist = false): Promise<{ err: NextResponse; session?: undefined; jenCteni?: undefined } | { err?: undefined; session: NonNullable<Awaited<ReturnType<typeof getMobileOrWebSession>>>; jenCteni: boolean }> {
   const session = await getMobileOrWebSession(req)
   const authErr = requireTechnikOrAdmin(session)
   if (authErr) return { err: authErr as NextResponse }
   if (!getPlanLimits(session!.user.plan).hasServiceModule) {
     return { err: NextResponse.json({ error: 'Servisní modul není v plánu' }, { status: 403 }) }
   }
+  // čtení: i dokončený servis firmy (archiv Hotovo, jen ke čtení); zápis jen přidělený
+  if (jenCist) {
+    const pristup = await readAccessServisniZakazka(session!, id)
+    if (!pristup) return { err: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
+    return { session: session!, jenCteni: pristup.jenCteni }
+  }
   if (!(await canAccessServisniZakazka(session!, id))) {
     return { err: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
   }
-  return { session: session! }
+  return { session: session!, jenCteni: false }
 }
 
 export async function GET(req: Request, { params }: { params: { id: string } }) {
-  const g = await guard(req, params.id)
+  const g = await guard(req, params.id, true)
   if (g.err) return g.err
   const { orgId } = g.session.user
 
@@ -61,8 +68,10 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     nalezeneZavady: z.nalezeneZavady,
     doporuceni: z.doporuceni,
     cekaDuvod: z.cekaDuvod,
-    nakladyCas: z.nakladyCas != null ? Number(z.nakladyCas) : null,
-    nakladyMaterial: z.nakladyMaterial != null ? Number(z.nakladyMaterial) : null,
+    // náklady jen přidělenému (archiv cizího servisu je bez čísel)
+    nakladyCas: !g.jenCteni && z.nakladyCas != null ? Number(z.nakladyCas) : null,
+    nakladyMaterial: !g.jenCteni && z.nakladyMaterial != null ? Number(z.nakladyMaterial) : null,
+    jenCteni: g.jenCteni,
     fotky: (z.fotky as string[]) ?? [],
     podpisKlienta: z.podpisKlienta,
     klientPritomen: z.klientPritomen,

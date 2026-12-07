@@ -15,7 +15,7 @@ type Polozka = {
   zaznamy: ReturnType<typeof serializeZaznam>[]
 }
 
-const MAX_ZPET_DNI = 6
+const MAX_ZPET_DNI = 31
 
 /**
  * GET /api/mobile/vykaz/den?datum=YYYY-MM-DD — obrazovka „Konec dne“ v appce (audit APP_TECHNIK A):

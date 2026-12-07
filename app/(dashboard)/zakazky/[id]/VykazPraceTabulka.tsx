@@ -62,6 +62,7 @@ export default function VykazPraceTabulka({ technici, showCastky, coZakazka = 'k
                       <td className="py-1.5 pr-3 whitespace-nowrap text-fg">{formatDate(z.datum)}</td>
                       <td className="py-1.5 pr-3 text-fg">
                         {z.typ === 'POLOZKA' ? z.popis : 'Výjezd'}
+                        {z.mimoPrideleni && <span className="ml-1.5 inline-block rounded bg-surface-3 px-1.5 py-0.5 text-[11px] font-medium text-muted align-middle" title="Technik na zakázce nebyl přidělený — zapsal si hodiny sám">mimo přidělení</span>}
                         {z.poznamka && <span className="block text-xs text-muted">{z.poznamka}</span>}
                       </td>
                       <td className="py-1.5 pr-3 text-right text-fg">{z.typ === 'VYJEZD' ? h(z.hodiny) : '—'}</td>

@@ -147,9 +147,12 @@ describe('GET /api/mobile/vykaz/den — Konec dne', () => {
     expect(d.vyjezdy.find((x: { id: string }) => x.id === bezVedoucihoId)?.zaznamy).toHaveLength(1)
   })
 
-  it('jen dnes a 6 dní zpět', async () => {
+  it('jen dnes a 31 dní zpět', async () => {
     login(technikId)
     expect((await denGet(req('GET', undefined, `http://test?datum=${VCERA.toISOString().slice(0, 10)}`))).status).toBe(200)
+    const den = (n: number) => new Date(new Date(`${DEN}T00:00:00.000Z`).getTime() - n * 86_400_000).toISOString().slice(0, 10)
+    expect((await denGet(req('GET', undefined, `http://test?datum=${den(31)}`))).status).toBe(200)
+    expect((await denGet(req('GET', undefined, `http://test?datum=${den(32)}`))).status).toBe(400)
     expect((await denGet(req('GET', undefined, `http://test?datum=${ZITRA.toISOString().slice(0, 10)}`))).status).toBe(400)
     expect((await denGet(req('GET', undefined, 'http://test?datum=2020-01-01'))).status).toBe(400)
   })
