@@ -4,7 +4,7 @@ import { vybavaSession } from '@/lib/vybavaMobile'
 import { vozidloUzivatele, zasobaVozidla, pohybyVozidla, prevodkaInclude, serializePrevodka, nazevSkladu } from '@/lib/vybava'
 import { naradiInclude, serializeNaradi, protokolInclude, serializeProtokol } from '@/lib/vybavaApi'
 import { terminyVozidla, zavadaInclude, serializeZavada } from '@/lib/vozovyPark'
-import { signUploadUrl } from '@/lib/uploadSign'
+import { toAbsoluteUrl } from '@/lib/mobile-helpers'
 
 export { OPTIONS } from '@/lib/vybavaMobile'
 
@@ -55,7 +55,7 @@ export async function GET(req: Request) {
           // vozový park (v1.3): termíny auta, stav km, otevřené závady — starší appky pole ignorují
           terminy: terminyVozidla(vozidlo),
           stavKm: vozidlo.stavKm, stavKmDatum: vozidlo.stavKmDatum?.toISOString() ?? null,
-          zavady: zavady.map(z => serializeZavada(z, signUploadUrl)),
+          zavady: zavady.map(z => serializeZavada(z, u => toAbsoluteUrl(u, origin) ?? u)),
         }
       : null,
     zasoba,

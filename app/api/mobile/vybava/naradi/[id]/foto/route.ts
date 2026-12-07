@@ -3,7 +3,7 @@ import { writeFile, mkdir } from 'fs/promises'
 import { join } from 'path'
 import { orgPrisma } from '@/lib/orgPrisma'
 import { checkImageUpload } from '@/lib/uploadSafety'
-import { signUploadUrl } from '@/lib/uploadSign'
+import { toAbsoluteUrl } from '@/lib/mobile-helpers'
 import { vybavaSession } from '@/lib/vybavaMobile'
 
 export { OPTIONS } from '@/lib/vybavaMobile'
@@ -35,5 +35,5 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   await writeFile(join(dir, filename), buffer)
   const url = `/uploads/${orgId}/naradi/${filename}`
   await db.naradi.update({ where: { id: n.id }, data: { fotoUrl: url } })
-  return NextResponse.json({ fotoUrl: signUploadUrl(url) }, { status: 201 })
+  return NextResponse.json({ fotoUrl: toAbsoluteUrl(url, r.s.origin) }, { status: 201 })
 }

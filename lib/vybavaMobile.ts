@@ -20,9 +20,16 @@ export async function vybavaSession(req: Request): Promise<
       orgId: session.user.orgId,
       userId: session.user.id,
       jeSpravce: perms.sklad === 'PLNY',
-      origin: new URL(req.url).origin,
+      origin: requestOrigin(req),
     },
   }
+}
+
+/** Veřejný origin (za nginxem je req.url http://localhost:3000 — telefon by obrázek nenačetl). */
+function requestOrigin(req: Request): string {
+  const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host')
+  const proto = req.headers.get('x-forwarded-proto') ?? 'https'
+  return host ? `${proto.split(',')[0].trim()}://${host}` : new URL(req.url).origin
 }
 
 /** Auto technika, nebo (správce) zadané vozidlo org. */
