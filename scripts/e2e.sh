@@ -17,4 +17,6 @@ e2e_env_start
 echo "==> Playwright"
 cd "$ROOT"
 mkdir -p e2e/.auth
+# Test DB pro testy, které si samy něco připraví (např. ověřovací odkaz) — nikdy z kořenového .env (= prod)
+E2E_DATABASE_URL="$(grep '^DATABASE_URL' "$ENVDIR/.env" | cut -d'"' -f2)" \
 E2E_BASE_URL="http://localhost:$PORT" npx playwright test "$@"

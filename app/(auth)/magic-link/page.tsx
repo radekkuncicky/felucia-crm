@@ -9,8 +9,10 @@ import { AuthShell, AuthAlert } from '@/components/auth/AuthShell'
 function MagicLinkVerify() {
   const params = useSearchParams()
   const token = params.get('token') ?? ''
+  // Ověřovací odkaz po registraci firmy (lib/emailOvereni.ts) — jiné texty a cíl průvodce
+  const overeni = params.get('overeni') === '1'
   const [status, setStatus] = useState<'loading' | 'error'>('loading')
-  const [message, setMessage] = useState('Přihlašuji vás…')
+  const [message, setMessage] = useState(overeni ? 'Ověřuji e-mail a přihlašuji vás…' : 'Přihlašuji vás…')
 
   useEffect(() => {
     if (!token) { setStatus('error'); setMessage('Odkaz je neplatný. Zkontrolujte, že jste ho zkopírovali celý.'); return }
@@ -19,13 +21,15 @@ function MagicLinkVerify() {
       .then(result => {
         if (result?.error) {
           setStatus('error')
-          setMessage('Odkaz je neplatný, už byl použit, nebo vypršel (platí 15 minut).')
+          setMessage(overeni
+            ? 'Odkaz je neplatný, už byl použit, nebo vypršel (platí 48 hodin). Přihlaste se e-mailem a heslem — když e-mail ještě není potvrzený, nabídneme vám poslat nový odkaz.'
+            : 'Odkaz je neplatný, už byl použit, nebo vypršel (platí 15 minut).')
         } else {
-          window.location.href = '/dashboard'
+          window.location.href = overeni ? '/onboarding' : '/dashboard'
         }
       })
       .catch(() => { setStatus('error'); setMessage('Nepodařilo se spojit se serverem. Zkontrolujte připojení k internetu.') })
-  }, [token])
+  }, [token, overeni])
 
   return status === 'loading' ? (
     <div className="space-y-4 py-4 text-center">

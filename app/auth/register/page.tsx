@@ -130,6 +130,28 @@ export default function RegisterPage() {
   // Step 3
   const [tos, setTos] = useState(false)
 
+  // Po registraci: čeká se na potvrzení e-mailu (tvrdé ověření, lib/emailOvereni.ts)
+  const [overit, setOverit] = useState<null | { odeslano: boolean }>(null)
+  const [znovuStav, setZnovuStav] = useState<'idle' | 'posilam' | 'odeslano' | 'chyba'>('idle')
+  const [znovuChyba, setZnovuChyba] = useState('')
+
+  async function poslatZnovu() {
+    setZnovuStav('posilam')
+    try {
+      const res = await fetch('/api/auth/overeni-emailu', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim() }),
+      })
+      if (res.ok) { setZnovuStav('odeslano'); return }
+      const d = await res.json().catch(() => ({}))
+      setZnovuChyba(d.error || 'Odeslání se nepovedlo. Zkuste to znovu.')
+      setZnovuStav('chyba')
+    } catch {
+      setZnovuChyba('Nepodařilo se spojit se serverem.')
+      setZnovuStav('chyba')
+    }
+  }
+
   // Errors
   const [errors, setErrors] = useState<Record<string, string>>({})
 
@@ -216,7 +238,14 @@ export default function RegisterPage() {
         return
       }
 
-      // Auto-login
+      // Tvrdé ověření e-mailu: do CRM až po kliknutí na odkaz z e-mailu
+      if (data.overeni) {
+        setOverit({ odeslano: !!data.odeslano })
+        setSubmitting(false)
+        return
+      }
+
+      // Auto-login (bez SMTP se e-mail ověřit nedá — vývoj/test)
       const result = await signIn('credentials', { email: email.trim(), password: heslo, redirect: false })
       if (result?.error) {
         setGlobalError('Účet byl vytvořen, ale přihlášení selhalo. Zkuste se přihlásit ručně.')
@@ -247,6 +276,43 @@ export default function RegisterPage() {
   const btnOutline: React.CSSProperties = { padding: '12px 0', borderRadius: 12, border: `1px solid ${isDark ? 'rgba(76,175,80,0.3)' : '#C8E6C9'}`, color: isDark ? '#7AAD7A' : '#4A6B4A', background: 'none', fontFamily: 'Inter, sans-serif', fontSize: 14, fontWeight: 500, cursor: 'pointer', flex: 1 }
 
   // ── Render ──────────────────────────────────────────────────────────────
+  if (overit) {
+    return (
+      <div style={{ minHeight: '100vh', background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '32px 16px' }}>
+        <div style={{ width: '100%', maxWidth: 440 }}>
+          <div style={{ textAlign: 'center', marginBottom: 20 }}>
+            <Link href="/" style={{ textDecoration: 'none', display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
+              <LogoLeaf dark={isDark} />
+              <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 22, fontWeight: 700, color: textMain, letterSpacing: '-0.02em' }}>felucia</span>
+            </Link>
+          </div>
+          <div role="status" style={{ background: cardBg, borderRadius: 20, border: `0.5px solid ${border}`, padding: '32px 28px', fontFamily: 'Inter, sans-serif', color: textMain }}>
+            <div style={{ fontSize: 40, textAlign: 'center', marginBottom: 8 }} aria-hidden>✉️</div>
+            <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 20, fontWeight: 700, margin: '0 0 12px', textAlign: 'center' }}>Zkontrolujte e-mail</h2>
+            <p style={{ fontSize: 14, lineHeight: 1.6, margin: '0 0 12px', color: textMuted }}>
+              Firma <strong style={{ color: textMain }}>{nazevFirmy}</strong> je založená. {overit.odeslano ? 'Poslali jsme' : 'Posíláme'} odkaz na <strong style={{ color: textMain }}>{email.trim()}</strong> —
+              kliknutím potvrdíte e-mail a rovnou se přihlásíte do průvodce nastavením.
+            </p>
+            <p style={{ fontSize: 13, lineHeight: 1.6, margin: '0 0 20px', color: textMuted }}>
+              Nic nepřišlo? Mrkněte do spamu nebo karantény (u firemní pošty Microsoft 365 se to stává). Odkaz platí 48 hodin.
+            </p>
+            {znovuStav === 'odeslano' ? (
+              <p style={{ fontSize: 14, fontWeight: 600, color: '#2E7D32', margin: 0, textAlign: 'center' }}>Nový odkaz je na cestě.</p>
+            ) : (
+              <button type="button" onClick={poslatZnovu} disabled={znovuStav === 'posilam'} style={{ ...btnPrimary, opacity: znovuStav === 'posilam' ? 0.7 : 1 }}>
+                {znovuStav === 'posilam' ? 'Posílám…' : 'Poslat odkaz znovu'}
+              </button>
+            )}
+            {znovuStav === 'chyba' && <p style={{ fontSize: 13, color: '#ef4444', margin: '10px 0 0' }}>{znovuChyba}</p>}
+            <p style={{ fontSize: 13, margin: '20px 0 0', textAlign: 'center', color: textMuted }}>
+              Překlep v e-mailu? Napište nám na <a href="mailto:info@felucia.io" style={{ color: '#4CAF50' }}>info@felucia.io</a>.
+            </p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div style={{ minHeight: '100vh', background: bg, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '32px 16px' }}>
       <div style={{ width: '100%', maxWidth: 440 }}>

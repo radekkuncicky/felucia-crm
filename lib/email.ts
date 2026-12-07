@@ -296,6 +296,22 @@ export function emailMagicLink(jmeno: string, url: string) {
   `)
 }
 
+/** Potvrzení e-mailu po registraci firmy — bez kliknutí se zakladatel do CRM nepřihlásí */
+export function emailOvereni(p: { jmeno: string; orgNazev: string; url: string; adresa: string; platnostHodin: number }) {
+  return emailLayout(`
+    <h2 style="margin:0 0 8px;color:#1A2E1B;font-size:22px;">Potvrďte svůj e-mail</h2>
+    <p style="color:#6b7280;margin:0 0 20px;">Dobrý den, <strong>${escHtml(p.jmeno)}</strong>.</p>
+    <p style="color:#374151;margin:0 0 4px;">děkujeme za registraci firmy <strong>${escHtml(p.orgNazev)}</strong> ve Felucii. Poslední krok — potvrďte, že tahle adresa patří vám. Kliknutím se rovnou přihlásíte a začnete s nastavením:</p>
+    ${felBtn(p.url, 'Potvrdit e-mail a začít')}
+    <table width="100%" cellpadding="0" cellspacing="0" style="background:#F4FAF4;border:1px solid #C8E6C9;border-radius:10px;margin:0 0 20px;">
+      <tr><td style="padding:14px 18px;font-size:14px;color:#1A2E1B;line-height:1.7;">
+        Adresa vašeho CRM: <strong>${escHtml(p.adresa)}</strong>
+      </td></tr>
+    </table>
+    <p style="color:#9aa3b2;font-size:13px;margin:0;">Odkaz platí <strong>${p.platnostHodin} hodin</strong>. Když vyprší, přihlaste se e-mailem a heslem — nabídneme vám poslat nový. Pokud jste se ve Felucii neregistrovali, e-mail ignorujte.</p>
+  `)
+}
+
 export function emailWelcome(jmeno: string, slug: string, loginUrl: string) {
   const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || 'felucia.io'
   return emailLayout(`

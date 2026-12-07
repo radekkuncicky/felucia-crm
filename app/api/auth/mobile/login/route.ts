@@ -75,6 +75,9 @@ export async function POST(req: Request) {
   if (!user.aktivni) {
     return NextResponse.json({ error: 'Váš účet byl deaktivován. Kontaktujte správce firmy.', code: 'ACCOUNT_DISABLED' }, { status: 401 })
   }
+  if (!user.emailOverenoAt) {
+    return NextResponse.json({ error: 'Nejdřív potvrďte svůj e-mail — klikněte na odkaz, který jsme vám poslali po registraci. Nový si pošlete z přihlášení na felucia.io.', code: 'EMAIL_NOT_VERIFIED' }, { status: 401 })
+  }
 
   await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
 

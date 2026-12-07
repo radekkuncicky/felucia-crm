@@ -5,6 +5,7 @@ import { FORBIDDEN_SLUGS } from '@/lib/slug'
 import bcrypt from 'bcryptjs'
 import { prisma } from '@/lib/prisma'
 import { sendEmail, emailWelcome } from '@/lib/email'
+import { vyzadovatOvereniEmailu, poslatOvereniEmailu } from '@/lib/emailOvereni'
 import { checkRateLimit, getClientIp } from '@/lib/rateLimit'
 import { seedOrgDefaults } from '@/lib/orgDefaults'
 import { TRIAL_DNI } from '@/lib/planLimits'
@@ -76,6 +77,10 @@ export async function POST(req: Request) {
     const now = new Date()
     const trialEndsAt = new Date(now.getTime() + TRIAL_DNI * 24 * 60 * 60 * 1000)
 
+    // Tvrdé ověření e-mailu: bez kliknutí na odkaz se zakladatel nepřihlásí (bez SMTP nejde → rovnou ověřený)
+    const overeni = vyzadovatOvereniEmailu()
+
+    let adminId = ''
     const org = await prisma.$transaction(async (tx) => {
       const newOrg = await tx.organization.create({
         data: {
@@ -91,15 +96,17 @@ export async function POST(req: Request) {
         },
       })
 
-      await tx.user.create({
+      const admin = await tx.user.create({
         data: {
           orgId: newOrg.id,
           jmeno: `${jmeno} ${prijmeni}`.trim(),
           email,
           hesloHash,
           role: 'ADMIN',
+          emailOverenoAt: overeni ? null : new Date(),
         },
       })
+      adminId = admin.id
 
       await tx.category.create({
         data: {
@@ -114,6 +121,12 @@ export async function POST(req: Request) {
 
       return newOrg
     })
+
+    if (overeni) {
+      // Ověřovací e-mail nahrazuje uvítací (obsahuje adresu CRM a přihlásí rovnou do průvodce)
+      const odeslano = await poslatOvereniEmailu(adminId)
+      return NextResponse.json({ success: true, slug, orgId: org.id, overeni: true, odeslano }, { status: 201 })
+    }
 
     // ── Uvítací email (volitelně) ──────────────────────────────────────────
     if (process.env.SMTP_HOST) {

@@ -1,4 +1,21 @@
 import { test, expect, Page } from '@playwright/test'
+import { PrismaClient } from '@prisma/client'
+import { PrismaPg } from '@prisma/adapter-pg'
+import { issueMagicLinkToken } from '../lib/authTokens'
+
+/** Ověřovací odkaz „z e-mailu“: E2E má prod SMTP → registrace vyžaduje potvrzení e-mailu */
+async function overovaciToken(email: string): Promise<string> {
+  // Z scripts/e2e.sh (test DB izolovaného prostředí); kořenový .env je produkce
+  const url = process.env.E2E_DATABASE_URL ?? ''
+  if (!/nanto_crm_test/.test(url)) throw new Error('e2e: odmítám sahat mimo nanto_crm_test')
+  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) })
+  try {
+    const u = await prisma.user.findFirstOrThrow({ where: { email } })
+    return await issueMagicLinkToken(prisma, u.id, 60 * 60_000)
+  } finally {
+    await prisma.$disconnect()
+  }
+}
 
 /**
  * Generálka onboardingu: čistá firma od registrace přes průvodce po první OP.
@@ -53,9 +70,24 @@ test('nová firma: registrace → onboarding → šablony → limit pozvánky �
   await page.locator('input[type="checkbox"]').check()
   await page.locator('button[type="submit"]').click()
 
-  await expect.poll(() => redirectedTo, { timeout: 20_000 }).toMatch(/\/onboarding$/)
-  const slug = new URL(redirectedTo).hostname.split('.')[0]
-  expect(firma.toLowerCase().replace(/ /g, '-')).toContain(slug.slice(0, 10))
+  // Tvrdé ověření e-mailu: do CRM až po kliknutí na odkaz
+  await expect(page.getByRole('heading', { name: 'Zkontrolujte e-mail' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.locator('body')).toContainText(email)
+  await expect(page.getByRole('button', { name: 'Poslat odkaz znovu' })).toBeVisible()
+  expect(redirectedTo).toBe('')
+
+  // Bez ověření heslem dovnitř nejde — přihlášení nabídne nový odkaz
+  await page.goto('/auth/signin')
+  await page.locator('input[type="email"]').fill(email)
+  await page.locator('input[type="password"]').fill(heslo)
+  await page.getByRole('button', { name: 'Přihlásit se' }).click()
+  await expect(page.getByText(/Nejdřív potvrďte svůj e-mail/)).toBeVisible()
+  await page.getByRole('button', { name: 'Poslat ověřovací odkaz znovu' }).click()
+  await expect(page.locator('body')).toContainText('Odkaz je na cestě')
+
+  // Kliknutí na odkaz z e-mailu → ověřeno, přihlášeno, průvodce
+  await page.goto(`/magic-link?token=${await overovaciToken(email)}&overeni=1`)
+  await page.waitForURL(/\/onboarding$/, { timeout: 20_000 })
 
   // ── 2. Průvodce onboardingem se načte a jde přeskočit ──────────────────────
   await page.goto('/onboarding')

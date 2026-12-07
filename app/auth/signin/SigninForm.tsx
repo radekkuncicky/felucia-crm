@@ -31,6 +31,7 @@ const CHYBY: Record<string, string> = {
   RATE_LIMITED: 'Příliš mnoho pokusů o přihlášení. Zkuste to za 15 minut, nebo si nastavte nové heslo přes „Zapomněli jste heslo?“.',
   ACCOUNT_DISABLED: 'Váš účet je deaktivovaný. Pokud jde o omyl, kontaktujte správce své firmy.',
   ORG_DISABLED: 'Účet firmy ve Felucii je pozastavený. Kontaktujte vedení firmy nebo podporu na info@felucia.io.',
+  EMAIL_NOT_VERIFIED: 'Nejdřív potvrďte svůj e-mail — po registraci jsme vám poslali odkaz. Nenašli jste ho (zkuste i spam)? Pošlete si nový.',
 }
 
 export default function SigninForm({ org, callbackUrl = null, initialEmail = null, reason = null }: Props) {
@@ -40,6 +41,26 @@ export default function SigninForm({ org, callbackUrl = null, initialEmail = nul
   const [showPwd, setShowPwd] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [neovereno, setNeovereno] = useState(false)
+  const [overeniStav, setOvereniStav] = useState<'idle' | 'posilam' | 'odeslano' | 'chyba'>('idle')
+  const [overeniChyba, setOvereniChyba] = useState('')
+
+  async function poslatOvereni() {
+    setOvereniStav('posilam')
+    try {
+      const res = await fetch('/api/auth/overeni-emailu', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: email.trim() }),
+      })
+      if (res.ok) { setOvereniStav('odeslano'); return }
+      const d = await res.json().catch(() => ({}))
+      setOvereniChyba(d.error || 'Odeslání se nepovedlo. Zkuste to znovu.')
+      setOvereniStav('chyba')
+    } catch {
+      setOvereniChyba('Nepodařilo se spojit se serverem.')
+      setOvereniStav('chyba')
+    }
+  }
   const [isDark, setIsDark] = useState(false)
 
   useEffect(() => {
@@ -57,6 +78,8 @@ export default function SigninForm({ org, callbackUrl = null, initialEmail = nul
     try {
       const result = await signIn('credentials', { email: email.trim(), password, orgSlug: org?.slug ?? '', redirect: false })
       if (result?.error) {
+        setNeovereno(result.error === 'EMAIL_NOT_VERIFIED')
+        setOvereniStav('idle')
         setError(CHYBY[result.error] ?? 'Nesprávný e-mail nebo heslo. Zkontrolujte, zda nemáte zapnutý Caps Lock.')
         setLoading(false)
       } else {
@@ -165,6 +188,19 @@ export default function SigninForm({ org, callbackUrl = null, initialEmail = nul
             {error && (
               <div role="alert" style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 10, padding: '10px 14px', fontFamily: 'Inter, sans-serif', fontSize: 13, color: '#ef4444' }}>
                 {error}
+                {neovereno && (
+                  <div style={{ marginTop: 10 }}>
+                    {overeniStav === 'odeslano' ? (
+                      <span role="status" style={{ color: '#2E7D32', fontWeight: 600 }}>Odkaz je na cestě na {email.trim()}. Platí 48 hodin.</span>
+                    ) : (
+                      <button type="button" onClick={poslatOvereni} disabled={overeniStav === 'posilam'}
+                        style={{ padding: '8px 14px', borderRadius: 8, background: '#4CAF50', color: 'white', fontFamily: 'Inter, sans-serif', fontSize: 13, fontWeight: 600, border: 'none', cursor: 'pointer', opacity: overeniStav === 'posilam' ? 0.7 : 1 }}>
+                        {overeniStav === 'posilam' ? 'Posílám…' : 'Poslat ověřovací odkaz znovu'}
+                      </button>
+                    )}
+                    {overeniStav === 'chyba' && <div style={{ marginTop: 6 }}>{overeniChyba}</div>}
+                  </div>
+                )}
               </div>
             )}
 

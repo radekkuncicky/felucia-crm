@@ -19,6 +19,7 @@ const LOGIN_RATE_LIMITED = 'RATE_LIMITED'
 /** Heslo sedí, ale účet / firma je vypnutá — přihlašovací formulář ukáže „kontaktujte správce“ */
 const ACCOUNT_DISABLED = 'ACCOUNT_DISABLED'
 const ORG_DISABLED = 'ORG_DISABLED'
+const EMAIL_NOT_VERIFIED = 'EMAIL_NOT_VERIFIED'
 
 /** IP klienta z NextAuth `req` (plain objekt hlaviček za nginx: x-real-ip = $remote_addr, nespoofovatelné) */
 function loginClientIp(req: { headers?: Record<string, string | string[] | undefined> } | undefined): string {
@@ -96,7 +97,11 @@ export const authOptions: NextAuthOptions = {
           if (!token || token.used || token.expiresAt < new Date()) return null
           if (!token.user.aktivni || !token.user.organization.aktivni) return null
           await prisma.magicLinkToken.update({ where: { id: token.id }, data: { used: true } })
-          await prisma.user.update({ where: { id: token.user.id }, data: { lastLoginAt: new Date() } })
+          // Odkaz z e-mailu = prokázané vlastnictví adresy (i ověřovací odkaz po registraci)
+          await prisma.user.update({
+            where: { id: token.user.id },
+            data: { lastLoginAt: new Date(), ...(token.user.emailOverenoAt ? {} : { emailOverenoAt: new Date() }) },
+          })
           return {
             id: token.user.id,
             email: token.user.email,
@@ -142,6 +147,7 @@ export const authOptions: NextAuthOptions = {
         // Až po ověřeném hesle: srozumitelný důvod místo „špatné heslo“ (nic neprozrazuje)
         if (!user.organization.aktivni) throw new Error(ORG_DISABLED)
         if (!user.aktivni) throw new Error(ACCOUNT_DISABLED)
+        if (!user.emailOverenoAt) throw new Error(EMAIL_NOT_VERIFIED)
 
         await prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
         await logAction({

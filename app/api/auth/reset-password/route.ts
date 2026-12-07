@@ -74,7 +74,7 @@ export async function POST(req: Request) {
   const spotrebovano = await prisma.$transaction(async tx => {
     const r = await tx.passwordResetToken.updateMany({ where: { id: record.id, used: false }, data: { used: true } })
     if (r.count !== 1) return false
-    await tx.user.update({ where: { id: record.userId }, data: { hesloHash, sessionVersion: { increment: 1 } } })
+    await tx.user.update({ where: { id: record.userId }, data: { hesloHash, sessionVersion: { increment: 1 }, ...(record.user.emailOverenoAt ? {} : { emailOverenoAt: new Date() }) } })
     return true
   })
   if (!spotrebovano) return NextResponse.json({ error: HLASKY.pouzity, stav: 'pouzity' }, { status: 400 })
