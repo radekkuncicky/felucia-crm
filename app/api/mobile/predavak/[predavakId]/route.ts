@@ -48,6 +48,7 @@ export async function GET(req: Request, { params }: { params: { predavakId: stri
       jednotka: p.jednotka,
       zahrnuto: p.zahrnuto,
       poznamka: p.poznamka,
+      zAuta: Boolean(p.vozidloId),
     })),
   })
 }

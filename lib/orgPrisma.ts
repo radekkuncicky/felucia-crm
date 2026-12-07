@@ -71,6 +71,14 @@ export const TENANT_MODELS = new Set([
   'OAuthPripojeni',
   'VykazPrace',
   'VykazFakturace',
+  'Vozidlo',
+  'Prevodka',
+  'PrevodkaPolozka',
+  'SkladInventura',
+  'SkladInventuraPolozka',
+  'Naradi',
+  'NaradiProtokol',
+  'NaradiProtokolPolozka',
 ])
 
 // where přes AND: pokud volající pošle vlastní orgId, podmínky se sečtou —

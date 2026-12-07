@@ -171,6 +171,59 @@ enum SkladPohybTyp {
   STORNO_REZERVACE
   VRATKA_VYDEJE
   KOREKCE // inventura / ruční oprava zůstatku
+  PREVOD_VYDEJ // převodka — odchod ze zdrojového skladu (hlavní nebo auto)
+  PREVOD_PRIJEM // převodka — příchod do cílového skladu
+}
+
+enum PrevodkaTyp {
+  NALOZENI
+  VRACENI
+  ZADOST
+}
+
+enum PrevodkaStav {
+  ZADOST
+  ODESLANO
+  VYDANO
+  PRIJATO
+  ZAMITNUTO
+}
+
+enum InventuraStav {
+  ODESLANA
+  SCHVALENA
+  VRACENA
+}
+
+enum InventuraDuvod {
+  ZTRATA
+  DROBNY_MATERIAL
+  POSKOZENI
+  JINE
+}
+
+enum NaradiVlastnik {
+  FIRMA
+  TECHNIK
+}
+
+enum NaradiStav {
+  OK
+  V_OPRAVE
+  ZTRACENO
+  VYRAZENO
+}
+
+enum NaradiProtokolTyp {
+  PREDANI
+  VRACENI
+  PREVOD
+}
+
+enum NaradiProtokolStav {
+  CEKA_NA_PODPIS
+  PODEPSANO
+  ZRUSENO
 }
 
 /// Kategorie výdeje ze skladu bez zakázky (KPI 5: provozní spotřeba se do „materiálu bez zakázky“ nepočítá)
@@ -288,58 +341,66 @@ model Organization {
   trialEndsAt              DateTime?
   vytvoreno                DateTime  @default(now())
 
-  users               User[]
-  clients             Client[]
-  deals               Deal[]
-  activities          Activity[]
-  zakazkaUkoly        ZakazkaUkol[]
-  products            Product[]
-  quoteTemplates      QuoteTemplate[]
-  contractTemplates   ContractTemplate[]
-  categories          Category[]
-  photos              Photo[]
-  apiKeys             ApiKey[]
-  webhookEndpoints    WebhookEndpoint[]
-  auditLogs           AuditLog[]
-  customFields        CustomField[]
-  extensions          Extension[]
-  ceniky              Cenik[]
-  zarizeni            Zarizeni[]
-  servisniKontrakty   ServisniKontrakt[]
-  servisniZakazky     ServisniZakazka[]
-  servisniPolozky     ServisniPolozka[]
-  orgSettings         OrgSettings?
-  orgEmailSettings    OrgEmailSettings?
-  orgTemplateMappings OrgTemplateMapping[]
-  notifications       Notification[]
-  zakazky             Zakazka[]
-  zakazkaEtapy        ZakazkaEtapa[]
-  etapaTechnici       EtapaTechnik[]
-  skladPohyby         SkladPohyb[]
-  predavaky           Predavak[]
-  vyuctovani          Vyuctovani[]
-  dodavatele          Dodavatel[]
-  productDodavatele   ProductDodavatel[]
-  objednavky          Objednavka[]
-  objednavkaPolozky   ObjednavkaPolozka[]
-  sod                 Sod[]
-  sodVerze            SodVerze[]
-  sodUdalosti         SodUdalost[]
-  sodPodpisRelace     SodPodpisRelace[]
-  documents           Document[]
-  leady               Lead[]
-  aiUsageLogs         AiUsageLog[]
-  aiAuditLogs         AiAuditLog[]
-  dealStavZmeny       DealStavZmena[]
-  aiCekajiciAkce      AiCekajiciAkce[]
-  oauthKody           OAuthKod[]
-  oauthPripojeni      OAuthPripojeni[]
-  zamereniDefinice    ZamereniDefinice[]
-  kpiNastaveni        KpiNastaveni[]
-  abraFaktury         AbraFaktura[]
-  zdrojePoptavky      ZdrojPoptavky[]
-  vykazPrace          VykazPrace[]
-  vykazFakturace      VykazFakturace[]
+  users                 User[]
+  clients               Client[]
+  deals                 Deal[]
+  activities            Activity[]
+  zakazkaUkoly          ZakazkaUkol[]
+  products              Product[]
+  quoteTemplates        QuoteTemplate[]
+  contractTemplates     ContractTemplate[]
+  categories            Category[]
+  photos                Photo[]
+  apiKeys               ApiKey[]
+  webhookEndpoints      WebhookEndpoint[]
+  auditLogs             AuditLog[]
+  customFields          CustomField[]
+  extensions            Extension[]
+  ceniky                Cenik[]
+  zarizeni              Zarizeni[]
+  servisniKontrakty     ServisniKontrakt[]
+  servisniZakazky       ServisniZakazka[]
+  servisniPolozky       ServisniPolozka[]
+  orgSettings           OrgSettings?
+  orgEmailSettings      OrgEmailSettings?
+  orgTemplateMappings   OrgTemplateMapping[]
+  notifications         Notification[]
+  zakazky               Zakazka[]
+  zakazkaEtapy          ZakazkaEtapa[]
+  etapaTechnici         EtapaTechnik[]
+  skladPohyby           SkladPohyb[]
+  vozidla               Vozidlo[]
+  prevodky              Prevodka[]
+  prevodkaPolozky       PrevodkaPolozka[]
+  skladInventury        SkladInventura[]
+  skladInventuraPolozky SkladInventuraPolozka[]
+  naradi                Naradi[]
+  naradiProtokoly       NaradiProtokol[]
+  naradiProtokolPolozky NaradiProtokolPolozka[]
+  predavaky             Predavak[]
+  vyuctovani            Vyuctovani[]
+  dodavatele            Dodavatel[]
+  productDodavatele     ProductDodavatel[]
+  objednavky            Objednavka[]
+  objednavkaPolozky     ObjednavkaPolozka[]
+  sod                   Sod[]
+  sodVerze              SodVerze[]
+  sodUdalosti           SodUdalost[]
+  sodPodpisRelace       SodPodpisRelace[]
+  documents             Document[]
+  leady                 Lead[]
+  aiUsageLogs           AiUsageLog[]
+  aiAuditLogs           AiAuditLog[]
+  dealStavZmeny         DealStavZmena[]
+  aiCekajiciAkce        AiCekajiciAkce[]
+  oauthKody             OAuthKod[]
+  oauthPripojeni        OAuthPripojeni[]
+  zamereniDefinice      ZamereniDefinice[]
+  kpiNastaveni          KpiNastaveni[]
+  abraFaktury           AbraFaktura[]
+  zdrojePoptavky        ZdrojPoptavky[]
+  vykazPrace            VykazPrace[]
+  vykazFakturace        VykazFakturace[]
 
   @@map("organizations")
 }
@@ -354,6 +415,9 @@ model User {
   aktivni              Boolean   @default(true)
   /// Zvýšit při změně hesla / nuceném odhlášení — session (web JWT i mobilní token) s nižší hodnotou přestane platit
   sessionVersion       Int       @default(0)
+  /// Kdy uživatel prokázal vlastnictví e-mailu (odkaz z e-mailu: ověření, magic link, reset/pozvánka).
+  /// Null jen u čerstvé registrace firmy, dokud neklikne na ověřovací odkaz — do té doby se nepřihlásí.
+  emailOverenoAt       DateTime? @default(now())
   /// Verze odkazu na ICS kalendář — zvýšení zneplatní dřív vydané odkazy (odběr v Google/Apple kalendáři)
   calendarTokenVersion Int       @default(0)
   isSuperAdmin         Boolean   @default(false)
@@ -412,6 +476,15 @@ model User {
   zamereni             Zamereni[]
   vykazPrace           VykazPrace[]
   vykazFakturace       VykazFakturace[]
+  vozidlaRidic         Vozidlo[]            @relation("VozidloRidic")
+  prevodkyVytvoril     Prevodka[]           @relation("PrevodkaVytvoril")
+  prevodkyVyridil      Prevodka[]           @relation("PrevodkaVyridil")
+  inventuryProvedl     SkladInventura[]     @relation("InventuraProvedl")
+  inventurySchvalil    SkladInventura[]     @relation("InventuraSchvalil")
+  naradiDrzitel        Naradi[]             @relation("NaradiDrzitel")
+  naradiProtokolyOd    NaradiProtokol[]     @relation("NaradiProtokolOd")
+  naradiProtokolyKomu  NaradiProtokol[]     @relation("NaradiProtokolKomu")
+  naradiProtokolyVytv  NaradiProtokol[]     @relation("NaradiProtokolVytvoril")
 
   @@unique([orgId, email])
   @@map("users")
@@ -559,12 +632,15 @@ model Product {
   aktivni        Boolean  @default(true)
   vytvoreno      DateTime @default(now())
 
-  organization      Organization        @relation(fields: [orgId], references: [id])
-  categories        Category[]          @relation("ProductCategories")
+  organization      Organization            @relation(fields: [orgId], references: [id])
+  categories        Category[]              @relation("ProductCategories")
   cenikPolozky      CenikPolozka[]
   quoteItems        QuoteItem[]
   zakazkaPolozky    ZakazkaPolozka[]
   skladPohyby       SkladPohyb[]
+  prevodkaPolozky   PrevodkaPolozka[]
+  inventuraPolozky  SkladInventuraPolozka[]
+  predavakPolozky   PredavakPolozka[]
   dodavatele        ProductDodavatel[]
   objednavkaPolozky ObjednavkaPolozka[]
 
@@ -1404,32 +1480,42 @@ model ZakazkaPolozka {
 }
 
 model SkladPohyb {
-  id          String          @id @default(cuid())
-  orgId       String
-  zakazkaId   String?
-  polozkaId   String?
-  productId   String?
-  typ         SkladPohybTyp
-  nazev       String
-  mnozstvi    Decimal
-  nakupniCena Decimal?
-  duvod       String?
+  id                String          @id @default(cuid())
+  orgId             String
+  zakazkaId         String?
+  polozkaId         String?
+  productId         String?
+  typ               SkladPohybTyp
+  nazev             String
+  mnozstvi          Decimal
+  nakupniCena       Decimal?
+  duvod             String?
   /// Jen u výdeje bez zakázky (VYDEJ, zakazkaId = null)
-  kategorie   SkladKategorie?
-  schvalenoId String?
-  vytvorilId  String
-  vytvoreno   DateTime        @default(now())
+  kategorie         SkladKategorie?
+  schvalenoId       String?
+  vytvorilId        String
+  vytvoreno         DateTime        @default(now())
+  /// null = hlavní sklad firmy; jinak sklad ve vozidle
+  vozidloId         String?
+  prevodkaId        String?
+  inventuraId       String?
+  predavakPolozkaId String?
 
-  organization Organization    @relation(fields: [orgId], references: [id])
-  zakazka      Zakazka?        @relation(fields: [zakazkaId], references: [id])
-  polozka      ZakazkaPolozka? @relation(fields: [polozkaId], references: [id])
-  product      Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
-  vytvoril     User            @relation("SkladPohybVytvoril", fields: [vytvorilId], references: [id])
-  schvalil     User?           @relation("SkladPohybSchvalil", fields: [schvalenoId], references: [id])
+  organization    Organization     @relation(fields: [orgId], references: [id])
+  zakazka         Zakazka?         @relation(fields: [zakazkaId], references: [id])
+  polozka         ZakazkaPolozka?  @relation(fields: [polozkaId], references: [id])
+  vozidlo         Vozidlo?         @relation(fields: [vozidloId], references: [id])
+  prevodka        Prevodka?        @relation(fields: [prevodkaId], references: [id], onDelete: SetNull)
+  inventura       SkladInventura?  @relation(fields: [inventuraId], references: [id], onDelete: SetNull)
+  predavakPolozka PredavakPolozka? @relation(fields: [predavakPolozkaId], references: [id], onDelete: SetNull)
+  product         Product?         @relation(fields: [productId], references: [id], onDelete: SetNull)
+  vytvoril        User             @relation("SkladPohybVytvoril", fields: [vytvorilId], references: [id])
+  schvalil        User?            @relation("SkladPohybSchvalil", fields: [schvalenoId], references: [id])
 
   @@index([orgId, typ])
   @@index([orgId, productId])
   @@index([zakazkaId])
+  @@index([orgId, vozidloId])
   @@map("sklad_pohyby")
 }
 
@@ -1475,9 +1561,15 @@ model PredavakPolozka {
   jednotka          String  @default("ks")
   zahrnuto          Boolean @default(true)
   poznamka          String?
+  /// Materiál vzatý ze skladu vozidla — po schválení předáváku se odepíše z auta
+  productId         String?
+  vozidloId         String?
 
   predavak       Predavak        @relation(fields: [predavakId], references: [id], onDelete: Cascade)
   zakazkaPolozka ZakazkaPolozka? @relation(fields: [zakazkaPolozkaId], references: [id])
+  product        Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  vozidlo        Vozidlo?        @relation(fields: [vozidloId], references: [id], onDelete: SetNull)
+  skladPohyby    SkladPohyb[]
 
   @@map("predavak_polozky")
 }
@@ -2290,4 +2382,197 @@ model VykazFakturace {
   @@unique([userId, cislo])
   @@index([orgId, userId])
   @@map("vykaz_fakturace")
+}
+
+// ─── Výbava technika: sklad ve vozidle + nářadí (2026-12-07) ───────────────
+
+/// Vozidlo = samostatný sklad (zásoba zůstává v autě i při změně řidiče)
+model Vozidlo {
+  id        String   @id @default(cuid())
+  orgId     String
+  nazev     String
+  spz       String?
+  ridicId   String?
+  aktivni   Boolean  @default(true)
+  poznamka  String?
+  vytvoreno DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organization    Organization      @relation(fields: [orgId], references: [id])
+  ridic           User?             @relation("VozidloRidic", fields: [ridicId], references: [id], onDelete: SetNull)
+  skladPohyby     SkladPohyb[]
+  prevodkyZdroj   Prevodka[]        @relation("PrevodkaZdroj")
+  prevodkyCil     Prevodka[]        @relation("PrevodkaCil")
+  inventury       SkladInventura[]
+  predavakPolozky PredavakPolozka[]
+
+  @@index([orgId, aktivni])
+  @@index([orgId, ridicId])
+  @@map("vozidla")
+}
+
+/// Převodka mezi sklady (null vozidlo = hlavní sklad). Pohyby se zapíšou až při VYDANO/PRIJATO.
+model Prevodka {
+  id             String       @id @default(cuid())
+  orgId          String
+  cislo          String
+  typ            PrevodkaTyp
+  stav           PrevodkaStav
+  zdrojVozidloId String?
+  cilVozidloId   String?
+  poznamka       String?
+  duvodZamitnuti String?
+  vytvorilId     String
+  vyridilId      String?
+  vyrizeno       DateTime?
+  vytvoreno      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  organization Organization      @relation(fields: [orgId], references: [id])
+  zdrojVozidlo Vozidlo?          @relation("PrevodkaZdroj", fields: [zdrojVozidloId], references: [id])
+  cilVozidlo   Vozidlo?          @relation("PrevodkaCil", fields: [cilVozidloId], references: [id])
+  vytvoril     User              @relation("PrevodkaVytvoril", fields: [vytvorilId], references: [id])
+  vyridil      User?             @relation("PrevodkaVyridil", fields: [vyridilId], references: [id])
+  polozky      PrevodkaPolozka[]
+  skladPohyby  SkladPohyb[]
+
+  @@unique([orgId, cislo])
+  @@index([orgId, stav])
+  @@map("prevodky")
+}
+
+model PrevodkaPolozka {
+  id         String  @id @default(cuid())
+  orgId      String
+  prevodkaId String
+  productId  String?
+  nazev      String
+  mnozstvi   Decimal @db.Decimal(12, 3)
+  jednotka   String  @default("ks")
+  poradi     Int     @default(0)
+
+  organization Organization @relation(fields: [orgId], references: [id])
+  prevodka     Prevodka     @relation(fields: [prevodkaId], references: [id], onDelete: Cascade)
+  product      Product?     @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([orgId, prevodkaId])
+  @@map("prevodka_polozky")
+}
+
+/// Inventura (audit) skladu vozidla — rozdíly se po schválení odepíšou jako KOREKCE
+model SkladInventura {
+  id         String        @id @default(cuid())
+  orgId      String
+  vozidloId  String
+  stav       InventuraStav @default(ODESLANA)
+  poznamka   String?
+  provedlId  String
+  schvalilId String?
+  schvaleno  DateTime?
+  vytvoreno  DateTime      @default(now())
+
+  organization Organization            @relation(fields: [orgId], references: [id])
+  vozidlo      Vozidlo                 @relation(fields: [vozidloId], references: [id])
+  provedl      User                    @relation("InventuraProvedl", fields: [provedlId], references: [id])
+  schvalil     User?                   @relation("InventuraSchvalil", fields: [schvalilId], references: [id])
+  polozky      SkladInventuraPolozka[]
+  skladPohyby  SkladPohyb[]
+
+  @@index([orgId, stav])
+  @@map("sklad_inventury")
+}
+
+model SkladInventuraPolozka {
+  id          String          @id @default(cuid())
+  orgId       String
+  inventuraId String
+  productId   String
+  nazev       String
+  jednotka    String          @default("ks")
+  ocekavano   Decimal         @db.Decimal(12, 3)
+  skutecnost  Decimal         @db.Decimal(12, 3)
+  duvod       InventuraDuvod?
+  poznamka    String?
+
+  organization Organization   @relation(fields: [orgId], references: [id])
+  inventura    SkladInventura @relation(fields: [inventuraId], references: [id], onDelete: Cascade)
+  product      Product        @relation(fields: [productId], references: [id])
+
+  @@index([orgId, inventuraId])
+  @@map("sklad_inventura_polozky")
+}
+
+/// Nářadí — firemní (přidělené s podpisem převzetí) nebo vlastní technika (jen evidence)
+model Naradi {
+  id              String         @id @default(cuid())
+  orgId           String
+  nazev           String
+  kategorie       String?
+  vyrobce         String?
+  model           String?
+  vyrobniCislo    String?
+  inventarniCislo String?
+  fotoUrl         String?
+  porizeno        DateTime?
+  porizovaciCena  Decimal?       @db.Decimal(12, 2)
+  vlastnik        NaradiVlastnik @default(FIRMA)
+  drzitelId       String?
+  stav            NaradiStav     @default(OK)
+  revizeDo        DateTime?
+  revizeInterval  Int?
+  poznamka        String?
+  vytvoreno       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  organization Organization            @relation(fields: [orgId], references: [id])
+  drzitel      User?                   @relation("NaradiDrzitel", fields: [drzitelId], references: [id], onDelete: SetNull)
+  protokoly    NaradiProtokolPolozka[]
+
+  @@index([orgId, drzitelId])
+  @@index([orgId, revizeDo])
+  @@map("naradi")
+}
+
+/// Protokol o převzetí / vrácení pracovních pomůcek — držitel se mění až po podpisu
+model NaradiProtokol {
+  id         String             @id @default(cuid())
+  orgId      String
+  cislo      String
+  typ        NaradiProtokolTyp
+  stav       NaradiProtokolStav @default(CEKA_NA_PODPIS)
+  odUserId   String?
+  komuUserId String?
+  poznamka   String?
+  podpisSvg  String?            @db.Text
+  podepsal   String?
+  podepsano  DateTime?
+  vytvorilId String
+  vytvoreno  DateTime           @default(now())
+
+  organization Organization            @relation(fields: [orgId], references: [id])
+  odUser       User?                   @relation("NaradiProtokolOd", fields: [odUserId], references: [id])
+  komuUser     User?                   @relation("NaradiProtokolKomu", fields: [komuUserId], references: [id])
+  vytvoril     User                    @relation("NaradiProtokolVytvoril", fields: [vytvorilId], references: [id])
+  polozky      NaradiProtokolPolozka[]
+
+  @@unique([orgId, cislo])
+  @@index([orgId, stav])
+  @@map("naradi_protokoly")
+}
+
+model NaradiProtokolPolozka {
+  id              String  @id @default(cuid())
+  orgId           String
+  protokolId      String
+  naradiId        String
+  nazev           String
+  vyrobniCislo    String?
+  inventarniCislo String?
+
+  organization Organization   @relation(fields: [orgId], references: [id])
+  protokol     NaradiProtokol @relation(fields: [protokolId], references: [id], onDelete: Cascade)
+  naradi       Naradi         @relation(fields: [naradiId], references: [id], onDelete: Cascade)
+
+  @@index([orgId, protokolId])
+  @@map("naradi_protokol_polozky")
 }

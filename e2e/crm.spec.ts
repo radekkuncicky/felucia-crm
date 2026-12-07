@@ -193,6 +193,38 @@ test('sklad: záložky Zásoby / Dodavatelé / Objednávky se načtou a přepín
   expect(errors).toEqual([])
 })
 
+test('sklad: výbava — vozidlo, převodky, nářadí s protokolem předání', async ({ page }) => {
+  const errors = trackErrors(page)
+  const run = Date.now().toString().slice(-6)
+  await page.goto('/sklad?tab=vozidla')
+  await page.getByRole('button', { name: '+ Nové vozidlo' }).click()
+  await page.getByLabel('Název').fill(`E2E Transit ${run}`)
+  await page.getByLabel('SPZ').fill(`E2E ${run}`)
+  await page.getByLabel('Řidič').selectOption({ label: 'E2E Admin' })
+  await page.getByRole('button', { name: 'Uložit' }).click()
+  await page.getByRole('button', { name: new RegExp(`E2E Transit ${run}`) }).click()
+  await expect(page.getByRole('dialog')).toContainText('Auto je prázdné')
+  await expect(page.getByRole('dialog')).toContainText('Řidič: E2E Admin')
+  await page.keyboard.press('Escape')
+
+  await page.getByRole('button', { name: /^Převodky/ }).click()
+  await expect(page.locator('body')).toContainText(/Nic nečeká|Žádost o doplnění|Vrácení na sklad/)
+
+  await page.getByRole('button', { name: 'Nářadí' }).click()
+  await page.getByRole('button', { name: '+ Nové nářadí' }).click()
+  await page.getByLabel('Název').fill(`E2E Vývěva ${run}`)
+  await page.getByLabel('Výrobní číslo').fill(`V${run}`)
+  await page.getByRole('button', { name: 'Uložit' }).click()
+  await page.getByRole('row', { name: new RegExp(`E2E Vývěva ${run}`) }).click()
+  await page.getByRole('button', { name: 'Předat technikovi' }).click()
+  await page.getByLabel('Komu').selectOption({ label: 'E2E Admin' })
+  await page.getByRole('button', { name: 'Vytvořit protokol' }).click()
+  await expect(page.getByRole('dialog', { name: 'Kdo podepíše?' })).toBeVisible()
+  await page.getByRole('button', { name: 'Podepíše v appce' }).click()
+  await expect(page.locator('body')).toContainText(/Čeká na podpis protokolu/)
+  expect(errors).toEqual([])
+})
+
 test('zakázka: objednávky pod položkami, starý odkaz ?tab=objednavky přesměruje, Objednat u dodavatele', async ({ page }) => {
   const errors = trackErrors(page)
   await page.goto('/zakazky')

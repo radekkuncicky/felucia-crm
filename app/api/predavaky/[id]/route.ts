@@ -73,6 +73,39 @@ async function reopenPredavak(db: Db, orgId: string, userId: string, predavak: P
         })
       }
 
+      // Materiál z auta: výdej z vozidla vrátit zpět do auta
+      // (netto výdej − vrátky na položku — protokol mohl být schválen a vrácen víckrát)
+      const zAuta = await tx.skladPohyb.findMany({
+        where: { orgId, typ: { in: ['VYDEJ', 'VRATKA_VYDEJE'] }, vozidloId: { not: null }, predavakPolozka: { predavakId: predavak.id } },
+        orderBy: { vytvoreno: 'asc' },
+      })
+      const netto = new Map<string, { v: (typeof zAuta)[number]; q: number }>()
+      for (const r of zAuta) {
+        const k = `${r.predavakPolozkaId}|${r.vozidloId}`
+        const e = netto.get(k) ?? { v: r, q: 0 }
+        e.q += (r.typ === 'VYDEJ' ? 1 : -1) * Number(r.mnozstvi)
+        if (r.typ === 'VYDEJ') e.v = r
+        netto.set(k, e)
+      }
+      for (const { v, q } of Array.from(netto.values())) {
+        if (q <= 0) continue
+        await tx.skladPohyb.create({
+          data: {
+            orgId,
+            vozidloId: v.vozidloId,
+            zakazkaId: v.zakazkaId,
+            productId: v.productId,
+            predavakPolozkaId: v.predavakPolozkaId,
+            typ: 'VRATKA_VYDEJE',
+            nazev: v.nazev,
+            mnozstvi: q,
+            nakupniCena: v.nakupniCena ?? undefined,
+            duvod: `Vrácení protokolu ${predavak.cislo} k úpravám`,
+            vytvorilId: userId,
+          },
+        })
+      }
+
       // Návrh vyúčtování vznikl schválením — po znovuschválení se založí s aktuálními položkami
       if (vyuctovani) {
         await tx.vyuctovani.delete({ where: { id: vyuctovani.id } })

@@ -21,7 +21,8 @@ export async function GET(req: Request) {
   const od = searchParams.get('od')
   const do_ = searchParams.get('do')
 
-  const where: Record<string, unknown> = { orgId }
+  // Hlavní sklad; sklady aut mají vlastní kartu (/api/vozidla/[id])
+  const where: Record<string, unknown> = { orgId, vozidloId: null }
   if (typ) where.typ = typ
   if (zakazkaId) where.zakazkaId = zakazkaId
   if (search) where.id = { in: (await najdiIdsBezDiakritiky(db, orgId, 'skladPohyb', search, 5000)) ?? [] }
@@ -56,14 +57,14 @@ export async function GET(req: Request) {
 
   const [rezervaceTotal, vydejMesic, pocetPohybu] = await Promise.all([
     db.skladPohyb.aggregate({
-      where: { orgId, typ: 'REZERVACE' },
+      where: { orgId, typ: 'REZERVACE', vozidloId: null },
       _sum: { nakupniCena: true, mnozstvi: true },
     }),
     db.skladPohyb.aggregate({
-      where: { orgId, typ: 'VYDEJ', vytvoreno: { gte: mesicZacatek } },
+      where: { orgId, typ: 'VYDEJ', vozidloId: null, vytvoreno: { gte: mesicZacatek } },
       _sum: { nakupniCena: true },
     }),
-    db.skladPohyb.count({ where: { orgId } }),
+    db.skladPohyb.count({ where: { orgId, vozidloId: null } }),
   ])
 
   // Nákupní ceny jen s oprávněním financeNakupky

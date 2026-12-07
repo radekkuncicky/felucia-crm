@@ -139,6 +139,24 @@ DROP POLICY IF EXISTS org_rls ON "leady";
 CREATE POLICY org_rls ON "leady" FOR ALL TO nanto_app
   USING ("orgId" = current_setting('app.org_id', true)) WITH CHECK ("orgId" = current_setting('app.org_id', true));
 
+-- Naradi
+ALTER TABLE "naradi" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_rls ON "naradi";
+CREATE POLICY org_rls ON "naradi" FOR ALL TO nanto_app
+  USING ("orgId" = current_setting('app.org_id', true)) WITH CHECK ("orgId" = current_setting('app.org_id', true));
+
+-- NaradiProtokolPolozka
+ALTER TABLE "naradi_protokol_polozky" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_rls ON "naradi_protokol_polozky";
+CREATE POLICY org_rls ON "naradi_protokol_polozky" FOR ALL TO nanto_app
+  USING ("orgId" = current_setting('app.org_id', true)) WITH CHECK ("orgId" = current_setting('app.org_id', true));
+
+-- NaradiProtokol
+ALTER TABLE "naradi_protokoly" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_rls ON "naradi_protokoly";
+CREATE POLICY org_rls ON "naradi_protokoly" FOR ALL TO nanto_app
+  USING ("orgId" = current_setting('app.org_id', true)) WITH CHECK ("orgId" = current_setting('app.org_id', true));
+
 -- Notification
 ALTER TABLE "notifications" ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS org_rls ON "notifications";
@@ -199,6 +217,18 @@ DROP POLICY IF EXISTS org_rls ON "predavaky";
 CREATE POLICY org_rls ON "predavaky" FOR ALL TO nanto_app
   USING ("orgId" = current_setting('app.org_id', true)) WITH CHECK ("orgId" = current_setting('app.org_id', true));
 
+-- PrevodkaPolozka
+ALTER TABLE "prevodka_polozky" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_rls ON "prevodka_polozky";
+CREATE POLICY org_rls ON "prevodka_polozky" FOR ALL TO nanto_app
+  USING ("orgId" = current_setting('app.org_id', true)) WITH CHECK ("orgId" = current_setting('app.org_id', true));
+
+-- Prevodka
+ALTER TABLE "prevodky" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_rls ON "prevodky";
+CREATE POLICY org_rls ON "prevodky" FOR ALL TO nanto_app
+  USING ("orgId" = current_setting('app.org_id', true)) WITH CHECK ("orgId" = current_setting('app.org_id', true));
+
 -- ProductDodavatel
 ALTER TABLE "product_dodavatele" ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS org_rls ON "product_dodavatele";
@@ -241,6 +271,18 @@ DROP POLICY IF EXISTS org_rls ON "servisni_zakazky";
 CREATE POLICY org_rls ON "servisni_zakazky" FOR ALL TO nanto_app
   USING ("orgId" = current_setting('app.org_id', true)) WITH CHECK ("orgId" = current_setting('app.org_id', true));
 
+-- SkladInventuraPolozka
+ALTER TABLE "sklad_inventura_polozky" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_rls ON "sklad_inventura_polozky";
+CREATE POLICY org_rls ON "sklad_inventura_polozky" FOR ALL TO nanto_app
+  USING ("orgId" = current_setting('app.org_id', true)) WITH CHECK ("orgId" = current_setting('app.org_id', true));
+
+-- SkladInventura
+ALTER TABLE "sklad_inventury" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_rls ON "sklad_inventury";
+CREATE POLICY org_rls ON "sklad_inventury" FOR ALL TO nanto_app
+  USING ("orgId" = current_setting('app.org_id', true)) WITH CHECK ("orgId" = current_setting('app.org_id', true));
+
 -- SkladPohyb
 ALTER TABLE "sklad_pohyby" ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS org_rls ON "sklad_pohyby";
@@ -275,6 +317,12 @@ CREATE POLICY org_rls ON "sod_verze" FOR ALL TO nanto_app
 ALTER TABLE "users" ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS org_rls ON "users";
 CREATE POLICY org_rls ON "users" FOR ALL TO nanto_app
+  USING ("orgId" = current_setting('app.org_id', true)) WITH CHECK ("orgId" = current_setting('app.org_id', true));
+
+-- Vozidlo
+ALTER TABLE "vozidla" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS org_rls ON "vozidla";
+CREATE POLICY org_rls ON "vozidla" FOR ALL TO nanto_app
   USING ("orgId" = current_setting('app.org_id', true)) WITH CHECK ("orgId" = current_setting('app.org_id', true));
 
 -- VykazFakturace

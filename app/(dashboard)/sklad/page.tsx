@@ -21,9 +21,10 @@ export default async function SkladPage() {
 
   const db = orgPrisma(orgId)
 
-  const [pohyby, zakazky, kpi, stav] = await Promise.all([
+  const [pohyby, zakazky, kpi, stav, uzivatele, cekajiciPrevodky] = await Promise.all([
+    // Pohyby hlavního skladu (sklady aut jsou v záložce Vozidla)
     prisma.skladPohyb.findMany({
-      where: { orgId },
+      where: { orgId, vozidloId: null },
       include: {
         zakazka: {
           select: {
@@ -47,12 +48,14 @@ export default async function SkladPage() {
     Promise.all([
       // Vydáno tento měsíc = množství × nákupní cena za pohyb
       prisma.skladPohyb.findMany({
-        where: { orgId, typ: 'VYDEJ', vytvoreno: { gte: mesicZacatek } },
+        where: { orgId, typ: 'VYDEJ', vozidloId: null, vytvoreno: { gte: mesicZacatek } },
         select: { mnozstvi: true, nakupniCena: true },
       }),
-      prisma.skladPohyb.count({ where: { orgId } }),
+      prisma.skladPohyb.count({ where: { orgId, vozidloId: null } }),
     ]),
     stavSkladu(db, orgId),
+    db.user.findMany({ where: { orgId, aktivni: true }, select: { id: true, jmeno: true }, orderBy: { jmeno: 'asc' } }),
+    db.prevodka.count({ where: { orgId, stav: { in: ['ZADOST', 'ODESLANO'] } } }),
   ])
 
   // Zásoby: produkty s alespoň jedním pohybem (sklad v2 — zůstatek se dopočítává z deníku)
@@ -116,6 +119,8 @@ export default async function SkladPage() {
       }}
       canPrijem={perms.sklad === 'PLNY'}
       showNakupky={perms.financeNakupky}
+      uzivatele={uzivatele}
+      cekajiciPrevodky={cekajiciPrevodky}
     />
     </Suspense>
   )

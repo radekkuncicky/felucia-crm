@@ -22,6 +22,7 @@ export type PushMessage = {
   data?:
     | { type: 'zakazka'; zakazkaId: string }
     | { type: 'vykaz' }
+    | { type: 'vybava'; tab?: 'auto' | 'naradi' | 'tym' }
     | { type: 'pripad'; pripadId: string }
     | { type: 'lead'; leadId: string }
 }

@@ -41,6 +41,14 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   }
 
   const zahrnutePolozky = predavak.polozky.filter(p => p.zahrnuto)
+  // Materiál z auta technika (výbava): nákupní cena z katalogu pro hodnotu výdeje
+  const zAutaIds = zahrnutePolozky.filter(p => p.vozidloId && p.productId && !p.zakazkaPolozkaId).map(p => p.productId!)
+  const zAutaCeny = new Map(
+    (zAutaIds.length
+      ? await db.product.findMany({ where: { orgId, id: { in: zAutaIds } }, select: { id: true, nakladovaCena: true } })
+      : []
+    ).map(p => [p.id, p.nakladovaCena]),
+  )
   const noveCislo = await generateVyuctovaniCislo(orgId)
 
   let raced = false
@@ -91,6 +99,23 @@ export async function POST(req: Request, { params }: { params: { id: string } })
             },
           })
         }
+      } else if (polozka.vozidloId && polozka.productId && Number(polozka.mnozstviPouzito) > 0) {
+        // Materiál vzatý ze skladu vozidla → odepsat z auta (bez vlivu na rezervace hlavního skladu)
+        await tx.skladPohyb.create({
+          data: {
+            orgId,
+            vozidloId: polozka.vozidloId,
+            zakazkaId: predavak.zakazkaId,
+            productId: polozka.productId,
+            predavakPolozkaId: polozka.id,
+            typ: 'VYDEJ',
+            nazev: polozka.nazev,
+            mnozstvi: polozka.mnozstviPouzito,
+            nakupniCena: zAutaCeny.get(polozka.productId) ?? undefined,
+            duvod: `Předávací protokol ${predavak.cislo}`,
+            vytvorilId: session.user.id,
+          },
+        })
       }
     }
 
@@ -110,7 +135,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         polozky: {
           create: zahrnutePolozky.map((p, idx) => ({
             nazev: p.nazev,
-            productId: p.zakazkaPolozka?.productId ?? null,
+            productId: p.zakazkaPolozka?.productId ?? p.productId ?? null,
             kod: p.zakazkaPolozka?.kod ?? null,
             mnozstvi: p.mnozstviPouzito,
             jednotka: p.jednotka,

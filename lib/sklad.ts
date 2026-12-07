@@ -13,6 +13,11 @@ import { listUsersWithPermValue } from './zakazkyHelpers'
  * Výdej bez zakázky (zakazkaId = null, s kategorií — KPI 5) nečerpá rezervaci,
  * jde rovnou z dostupného množství, do `rezervovano` se proto nepočítá.
  *
+ * Sklady: `vozidloId = null` je hlavní sklad firmy, jinak sklad ve vozidle
+ * (výbava technika, 2026-12-07). Rezervace existují jen v hlavním skladu —
+ * pohyb ve vozidle rezervaci nikdy nečerpá. Převodka = PREVOD_VYDEJ ve zdroji
+ * + PREVOD_PRIJEM v cíli (mění jen naSklade).
+ *
  * Historický STORNO byl migrací rozdělen na STORNO_REZERVACE / VRATKA_VYDEJE;
  * kdyby nějaký zůstal, počítá se jako storno rezervace.
  */
@@ -28,10 +33,16 @@ const VLIV: Record<SkladPohybTyp, { naSklade: number; rezervovano: number }> = {
   REZERVACE:        { naSklade: 0,  rezervovano: +1 },
   STORNO_REZERVACE: { naSklade: 0,  rezervovano: -1 },
   STORNO:           { naSklade: 0,  rezervovano: -1 },
+  PREVOD_VYDEJ:     { naSklade: -1, rezervovano: 0 },
+  PREVOD_PRIJEM:    { naSklade: +1, rezervovano: 0 },
 }
 
+/** Který sklad: `null` = hlavní sklad, jinak id vozidla. */
+export type SkladRef = string | null
+
 /** Výdej bez zakázky nečerpá rezervaci (viz hlavička souboru). */
-function vlivRezervace(r: { typ: SkladPohybTyp; zakazkaId: string | null }) {
+function vlivRezervace(r: { typ: SkladPohybTyp; zakazkaId: string | null; vozidloId?: string | null }) {
+  if (r.vozidloId) return 0
   if (r.typ === 'VYDEJ' && !r.zakazkaId) return 0
   return VLIV[r.typ].rezervovano
 }
@@ -44,8 +55,8 @@ type Db = {
   skladPohyb: {
     findMany(args: {
       where: Prisma.SkladPohybWhereInput
-      select: { productId: true; zakazkaId: true; typ: true; mnozstvi: true }
-    }): Promise<{ productId: string | null; zakazkaId: string | null; typ: SkladPohybTyp; mnozstvi: Prisma.Decimal }[]>
+      select: { productId: true; zakazkaId: true; typ: true; mnozstvi: true; vozidloId: true }
+    }): Promise<{ productId: string | null; zakazkaId: string | null; typ: SkladPohybTyp; mnozstvi: Prisma.Decimal; vozidloId: string | null }[]>
   }
 }
 
@@ -55,8 +66,8 @@ type Db = {
  */
 export async function rezervovanoPolozky(db: Db, orgId: string, polozkaId: string) {
   const rows = await db.skladPohyb.findMany({
-    where: { orgId, polozkaId },
-    select: { productId: true, zakazkaId: true, typ: true, mnozstvi: true },
+    where: { orgId, polozkaId, vozidloId: null },
+    select: { productId: true, zakazkaId: true, typ: true, mnozstvi: true, vozidloId: true },
   })
   return round3(rows.reduce((sum, r) => sum + vlivRezervace(r) * Number(r.mnozstvi), 0))
 }
@@ -66,10 +77,10 @@ export async function rezervovanoPolozky(db: Db, orgId: string, polozkaId: strin
  * alespoň jeden pohyb; produkt bez pohybů v mapě není (= samé nuly).
  * Sčítá se v JS — deník je malý a takhle to nepotřebuje raw SQL (RLS kontext).
  */
-export async function stavSkladu(db: Db, orgId: string, productIds?: string[]) {
+export async function stavSkladu(db: Db, orgId: string, productIds?: string[], sklad: SkladRef = null) {
   const rows = await db.skladPohyb.findMany({
-    where: { orgId, productId: productIds ? { in: productIds } : { not: null } },
-    select: { productId: true, zakazkaId: true, typ: true, mnozstvi: true },
+    where: { orgId, vozidloId: sklad, productId: productIds ? { in: productIds } : { not: null } },
+    select: { productId: true, zakazkaId: true, typ: true, mnozstvi: true, vozidloId: true },
   })
   const map = new Map<string, StavProduktu>()
   for (const r of rows) {
@@ -88,8 +99,8 @@ export async function stavSkladu(db: Db, orgId: string, productIds?: string[]) {
   return map
 }
 
-export async function stavProduktu(db: Db, orgId: string, productId: string): Promise<StavProduktu> {
-  const map = await stavSkladu(db, orgId, [productId])
+export async function stavProduktu(db: Db, orgId: string, productId: string, sklad: SkladRef = null): Promise<StavProduktu> {
+  const map = await stavSkladu(db, orgId, [productId], sklad)
   return map.get(productId) ?? { naSklade: 0, rezervovano: 0, dostupne: 0 }
 }
 
@@ -97,8 +108,8 @@ export async function stavProduktu(db: Db, orgId: string, productId: string): Pr
  * Hodnota zásoby a otevřených rezervací v nákupních cenách — správně
  * množství × cena po produktu (produkt bez pohybu s cenou se do hodnoty nepočítá).
  */
-export async function hodnotaSkladu(db: Db, orgId: string, ceny: Map<string, number | null>) {
-  const stav = await stavSkladu(db, orgId)
+export async function hodnotaSkladu(db: Db, orgId: string, ceny: Map<string, number | null>, sklad: SkladRef = null) {
+  const stav = await stavSkladu(db, orgId, undefined, sklad)
   let zasoba = 0
   let rezervace = 0
   stav.forEach((s, productId) => {
@@ -140,10 +151,10 @@ export async function zkontrolujMinimum(orgId: string, productId: string) {
   if (data.length) await db.notification.createMany({ data })
 }
 
-function round3(n: number) {
+export function round3(n: number) {
   return Math.round(n * 1000) / 1000
 }
 
-function formatQty(n: number) {
+export function formatQty(n: number) {
   return Number.isInteger(n) ? String(n) : n.toFixed(3).replace(/0+$/, '').replace(/\.$/, '')
 }

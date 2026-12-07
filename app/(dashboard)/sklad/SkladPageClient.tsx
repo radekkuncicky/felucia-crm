@@ -5,6 +5,9 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import DodavateleTab from './DodavateleTab'
 import ObjednavkyTab from './ObjednavkyTab'
+import VozidlaTab from './VozidlaTab'
+import PrevodkyTab from './PrevodkyTab'
+import NaradiTab from './NaradiTab'
 import { SkladPohybTyp } from '@prisma/client'
 import { formatDateTime, formatKcPresne, formatCislo } from '@/lib/format'
 import FilterDropdown from '@/components/ui/FilterDropdown'
@@ -23,6 +26,8 @@ const TYP_LABELS: Record<SkladPohybTyp, string> = {
   VRATKA_VYDEJE: 'Vrátka výdeje',
   KOREKCE: 'Korekce',
   STORNO: 'Storno',
+  PREVOD_VYDEJ: 'Převod — výdej',
+  PREVOD_PRIJEM: 'Převod — příjem',
 }
 const TYP_COLORS: Record<SkladPohybTyp, string> = {
   PRIJEM_SKLAD: 'bg-teal-50 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300',
@@ -32,6 +37,8 @@ const TYP_COLORS: Record<SkladPohybTyp, string> = {
   VRATKA_VYDEJE: 'bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
   KOREKCE: 'bg-purple-50 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300',
   STORNO: 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300',
+  PREVOD_VYDEJ: 'bg-slate-100 text-slate-700 dark:bg-slate-700/50 dark:text-slate-200',
+  PREVOD_PRIJEM: 'bg-green-50 text-green-700 dark:bg-green-900/30 dark:text-green-300',
 }
 
 interface Pohyb {
@@ -69,6 +76,10 @@ interface Props {
   canPrijem: boolean
   /** nákupní ceny a hodnoty (financeNakupky) */
   showNakupky: boolean
+  /** aktivní uživatelé (řidiči vozidel, držitelé nářadí) */
+  uzivatele: { id: string; jmeno: string }[]
+  /** čekající převodky (žádosti/vrácení techniků) — odznak na záložce */
+  cekajiciPrevodky: number
 }
 
 const inp = 'w-full border border-gray-300 dark:border-slate-600 rounded-lg px-3 py-2 text-sm bg-white dark:bg-slate-700 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary'
@@ -149,13 +160,18 @@ function PrijemModal({ showNakupky, onClose, onDone }: { showNakupky: boolean; o
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full max-w-2xl">
-        <div className="px-5 py-4 border-b border-gray-200 dark:border-slate-700 flex items-center justify-between">
-          <h2 className="font-semibold text-gray-900 dark:text-white">Příjem na sklad</h2>
-          <button type="button" onClick={() => setShowCatalog(true)} className="text-sm text-green-600 dark:text-green-400 hover:underline">+ Přidat z katalogu</button>
-        </div>
-        <form onSubmit={handleSubmit} className="px-5 py-4 space-y-3">
+    <Dialog
+      open
+      onClose={onClose}
+      title="Příjem na sklad"
+      size="xl"
+      footer={<>
+        <Button variant="secondary" onClick={onClose}>Zrušit</Button>
+        <Button type="submit" form="prijem-na-sklad" loading={loading} disabled={rows.length === 0}>Naskladnit</Button>
+      </>}
+    >
+        <form id="prijem-na-sklad" onSubmit={handleSubmit} className="space-y-3">
+          <Button variant="link" size="sm" onClick={() => setShowCatalog(true)}>+ Přidat z katalogu</Button>
           <table className="w-full text-sm">
             <thead>
               <tr className="text-xs text-gray-500 dark:text-slate-400 uppercase">
@@ -191,15 +207,8 @@ function PrijemModal({ showNakupky, onClose, onDone }: { showNakupky: boolean; o
             <label className={lbl}>Poznámka (dodavatel, číslo dodacího listu…)</label>
             <input type="text" value={poznamka} onChange={e => setPoznamka(e.target.value)} className={inp} />
           </div>
-          <div className="flex gap-3 justify-end pt-1">
-            <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-gray-600 dark:text-slate-400 border border-gray-300 dark:border-slate-600 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-700">Zrušit</button>
-            <button type="submit" disabled={loading || rows.length === 0} className="px-4 py-2 text-sm font-medium text-white bg-green-600 hover:bg-green-700 rounded-lg disabled:opacity-50">
-              {loading ? 'Ukládám…' : 'Naskladnit'}
-            </button>
-          </div>
         </form>
-      </div>
-    </div>
+    </Dialog>
   )
 }
 
@@ -228,34 +237,29 @@ function KorekceModal({ zasoba, onClose, onDone }: { zasoba: Zasoba; onClose: ()
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      <div className="bg-white dark:bg-slate-800 rounded-xl shadow-xl w-full max-w-md">
-        <div className="px-5 py-4 border-b border-gray-200 dark:border-slate-700">
-          <h2 className="font-semibold text-gray-900 dark:text-white">Korekce zůstatku</h2>
-          <p className="text-sm text-gray-500 dark:text-slate-400 mt-0.5">{zasoba.kod ? `${zasoba.kod} · ` : ''}{zasoba.nazev}</p>
-        </div>
-        <form onSubmit={handleSubmit} className="px-5 py-4 space-y-3">
-          <p className="text-sm text-gray-600 dark:text-slate-400">
-            Na skladě: <strong>{fmtQty(zasoba.naSklade)} {zasoba.jednotka}</strong>
-            {delta !== 0 && <> → po korekci <strong>{fmtQty(zasoba.naSklade + delta)} {zasoba.jednotka}</strong></>}
-          </p>
-          <div>
-            <label className={lbl}>Změna množství (+ / −) *</label>
-            <input type="number" value={mnozstvi} onChange={e => setMnozstvi(e.target.value)} step="any" required placeholder="např. -2 nebo 5" className={inp} />
-          </div>
-          <div>
-            <label className={lbl}>Důvod *</label>
-            <input type="text" value={duvod} onChange={e => setDuvod(e.target.value)} required placeholder="inventura, poškození, chybný příjem…" className={inp} />
-          </div>
-          <div className="flex gap-3 justify-end pt-1">
-            <button type="button" onClick={onClose} className="px-4 py-2 text-sm text-gray-600 dark:text-slate-400 border border-gray-300 dark:border-slate-600 rounded-lg hover:bg-gray-50 dark:hover:bg-slate-700">Zrušit</button>
-            <button type="submit" disabled={loading || delta === 0 || !duvod.trim()} className="px-4 py-2 text-sm font-medium text-white bg-green-600 hover:bg-green-700 rounded-lg disabled:opacity-50">
-              {loading ? 'Ukládám…' : 'Opravit zůstatek'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+    <Dialog
+      open
+      onClose={onClose}
+      title="Korekce zůstatku"
+      footer={<>
+        <Button variant="secondary" onClick={onClose}>Zrušit</Button>
+        <Button type="submit" form="korekce-zustatku" loading={loading} disabled={delta === 0 || !duvod.trim()}>Opravit zůstatek</Button>
+      </>}
+    >
+      <form id="korekce-zustatku" onSubmit={handleSubmit} className="space-y-3">
+        <p className="text-sm text-gray-500 dark:text-slate-400">{zasoba.kod ? `${zasoba.kod} · ` : ''}{zasoba.nazev}</p>
+        <p className="text-sm text-gray-600 dark:text-slate-400">
+          Na skladě: <strong>{fmtQty(zasoba.naSklade)} {zasoba.jednotka}</strong>
+          {delta !== 0 && <> → po korekci <strong>{fmtQty(zasoba.naSklade + delta)} {zasoba.jednotka}</strong></>}
+        </p>
+        <Field label="Změna množství (+ / −)" required>
+          <Input type="number" value={mnozstvi} onChange={e => setMnozstvi(e.target.value)} step="any" placeholder="např. -2 nebo 5" />
+        </Field>
+        <Field label="Důvod" required>
+          <Input value={duvod} onChange={e => setDuvod(e.target.value)} placeholder="inventura, poškození, chybný příjem…" />
+        </Field>
+      </form>
+    </Dialog>
   )
 }
 
@@ -320,10 +324,10 @@ function VydejBezZakazkyModal({ zasoba, onClose, onDone }: { zasoba: Zasoba; onC
 
 const thCls = 'px-4 py-3 text-xs font-semibold text-gray-500 dark:text-slate-400 uppercase tracking-wide'
 
-type Tab = 'zasoby' | 'pohyby' | 'dodavatele' | 'objednavky'
-const TABS: Tab[] = ['zasoby', 'pohyby', 'dodavatele', 'objednavky']
+type Tab = 'zasoby' | 'pohyby' | 'vozidla' | 'prevodky' | 'naradi' | 'dodavatele' | 'objednavky'
+const TABS: Tab[] = ['zasoby', 'pohyby', 'vozidla', 'prevodky', 'naradi', 'dodavatele', 'objednavky']
 
-export default function SkladPageClient({ pohyby: initialPohyby, zasoby: initialZasoby, zakazky, kpi: initialKpi, canPrijem, showNakupky }: Props) {
+export default function SkladPageClient({ pohyby: initialPohyby, zasoby: initialZasoby, zakazky, kpi: initialKpi, canPrijem, showNakupky, uzivatele, cekajiciPrevodky: initialCekajici }: Props) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const urlTab = searchParams.get('tab')
@@ -345,6 +349,7 @@ export default function SkladPageClient({ pohyby: initialPohyby, zasoby: initial
   const [showPrijem, setShowPrijem] = useState(false)
   const [korekce, setKorekce] = useState<Zasoba | null>(null)
   const [vydej, setVydej] = useState<Zasoba | null>(null)
+  const [cekajiciPrevodky, setCekajiciPrevodky] = useState(initialCekajici)
 
   const typFilterOptions = [
     { value: '', label: 'Všechny typy' },
@@ -409,13 +414,14 @@ export default function SkladPageClient({ pohyby: initialPohyby, zasoby: initial
   const rezervaceHodnota = showNakupky ? zasoby.reduce((s, z) => s + (z.nakladovaCena !== null ? Math.max(z.rezervovano, 0) * z.nakladovaCena : 0), 0) : 0
   const podMinimem = zasoby.filter(z => z.minMnozstvi !== null && z.dostupne <= z.minMnozstvi).length
 
-  const tabBtn = (key: Tab, label: string) => (
+  const tabBtn = (key: Tab, label: string, badge = 0) => (
     <button
       type="button"
       onClick={() => setTab(key)}
-      className={`px-4 py-2 text-sm font-medium rounded-full transition-colors ${tab === key ? 'bg-[#1B5E20] text-white' : 'text-gray-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-700'}`}
+      className={`px-4 py-2 text-sm font-medium rounded-full transition-colors whitespace-nowrap ${tab === key ? 'bg-[#1B5E20] text-white' : 'text-gray-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-700'}`}
     >
       {label}
+      {badge > 0 && <span className="ml-1.5 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1 rounded-full bg-amber-400 text-amber-950 text-xs font-semibold">{badge}</span>}
     </button>
   )
 
@@ -465,9 +471,12 @@ export default function SkladPageClient({ pohyby: initialPohyby, zasoby: initial
 
         {/* Tabs + filters */}
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex gap-1 bg-white dark:bg-slate-800 rounded-full border border-gray-200 dark:border-slate-700 p-1">
+          <div className="flex gap-1 bg-white dark:bg-slate-800 rounded-full border border-gray-200 dark:border-slate-700 p-1 max-w-full overflow-x-auto">
             {tabBtn('zasoby', 'Zásoby')}
             {tabBtn('pohyby', 'Pohyby')}
+            {tabBtn('vozidla', 'Vozidla')}
+            {tabBtn('prevodky', 'Převodky', cekajiciPrevodky)}
+            {tabBtn('naradi', 'Nářadí')}
             {tabBtn('dodavatele', 'Dodavatelé')}
             {tabBtn('objednavky', 'Objednávky')}
           </div>
@@ -479,7 +488,7 @@ export default function SkladPageClient({ pohyby: initialPohyby, zasoby: initial
               type="text"
               value={search}
               onChange={e => setSearch(e.target.value)}
-              placeholder={tab === 'zasoby' ? 'Hledat produkt…' : tab === 'dodavatele' ? 'Hledat dodavatele…' : tab === 'objednavky' ? 'Hledat číslo, dodavatele, zakázku…' : 'Hledat položku, zakázku, klienta…'}
+              placeholder={tab === 'zasoby' ? 'Hledat produkt…' : tab === 'vozidla' ? 'Hledat auto, SPZ, řidiče…' : tab === 'prevodky' ? 'Hledat převodku, technika, položku…' : tab === 'naradi' ? 'Hledat nářadí, výrobní číslo, držitele…' : tab === 'dodavatele' ? 'Hledat dodavatele…' : tab === 'objednavky' ? 'Hledat číslo, dodavatele, zakázku…' : 'Hledat položku, zakázku, klienta…'}
               className="pl-9 pr-3 py-2 border border-gray-300 dark:border-slate-600 rounded-lg text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
@@ -498,6 +507,9 @@ export default function SkladPageClient({ pohyby: initialPohyby, zasoby: initial
           ) : null}
         </div>
 
+        {tab === 'vozidla' && <VozidlaTab canEdit={canPrijem} uzivatele={uzivatele} search={search} initialId={searchParams.get('vozidlo')} />}
+        {tab === 'prevodky' && <PrevodkyTab canEdit={canPrijem} search={search} onCount={setCekajiciPrevodky} />}
+        {tab === 'naradi' && <NaradiTab canEdit={canPrijem} showCena={showNakupky} uzivatele={uzivatele} search={search} />}
         {tab === 'dodavatele' && <DodavateleTab canEdit={canPrijem} showNakupky={showNakupky} search={search} initialId={detailId} />}
         {tab === 'objednavky' && <ObjednavkyTab showNakupky={showNakupky} search={search} initialId={detailId} />}
 
