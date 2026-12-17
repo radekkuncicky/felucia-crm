@@ -33,6 +33,8 @@ import ShareQuoteModal from '@/components/ShareQuoteModal'
 import KontrolniKontaktModal from '@/components/KontrolniKontaktModal'
 import QuoteStavBadge from '@/components/QuoteStavBadge'
 import { confirmDialog } from '@/components/ui/confirm'
+import { cn } from '@/lib/cn'
+import { konfliktyKodu } from '@/lib/kodyPolozek'
 import type { QuoteStav } from '@prisma/client'
 
 const SHEET_ICON_PATHS: Record<string, string> = {
@@ -163,12 +165,15 @@ function SortableRow({
   onUpdate,
   onDelete,
   isManazer,
+  kodKonflikt,
 }: {
   item: QuoteItemData
   idx: number
   onUpdate: (id: string, updates: Partial<QuoteItemData>) => void
   onDelete: (id: string) => void
   isManazer: boolean
+  /** název jiné položky se stejným kódem (chyba — rozbije porovnání s vyúčtováním) */
+  kodKonflikt?: string
 }) {
   const {
     attributes,
@@ -269,7 +274,10 @@ function SortableRow({
       </td>
       {/* Kód */}
       <td className="px-0.5" style={{ width: 84 }}>
-        {mkInput('kod', item.kod ?? '', 'text', 'font-mono text-[12px]')}
+        {mkInput('kod', item.kod ?? '', 'text', cn('font-mono text-[12px]', kodKonflikt !== undefined && '!border-amber-500 bg-amber-50 dark:bg-amber-900/30'), kodKonflikt !== undefined ? {
+          title: `Stejný kód má i „${kodKonflikt}“ — oprav kód, jinak se při porovnání s vyúčtováním položky spletou`,
+          'aria-invalid': true,
+        } : {})}
       </td>
       {/* Název */}
       <td className="px-0.5">{mkInput('nazev', item.nazev, 'text')}</td>
@@ -657,6 +665,7 @@ export default function NabidkyTab({
       0
     ) ?? 0
   const totalDph = total * (1 + dphRate / 100)
+  const kodKonflikty = konfliktyKodu(selectedQuote?.items ?? [])
 
   // Margin calculation — item.nakupniCena ?? product.nakladovaCena ?? cenaZaKus (0% margin fallback)
   // NOTE: sleva is a customer discount on the sell price — it does NOT affect purchase cost
@@ -1858,6 +1867,7 @@ export default function NabidkyTab({
                         onUpdate={updateItemField}
                         onDelete={setDeleteItemId}
                         isManazer={isManazer}
+                        kodKonflikt={kodKonflikty.get(item.id)}
                       />
                     ))}
                   </SortableContext>
@@ -1928,6 +1938,11 @@ export default function NabidkyTab({
                 </tfoot>
               </table>
             </div>
+            {kodKonflikty.size > 0 && (
+              <p role="alert" className="mx-3 my-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200">
+                Stejný kód mají různé položky (zvýrazněné) — oprav kód, jinak se při porovnání s vyúčtováním spletou.
+              </p>
+            )}
           </DndContext>
           </div>{/* end hidden md:block */}
           </fieldset>

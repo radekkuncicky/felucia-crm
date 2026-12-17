@@ -1,11 +1,12 @@
 // Porovnání vyúčtování s cenovou nabídkou (CN) — čistě informativní přehled.
-// Párování položek: productId → kód → název (bez diakritiky) + jednotka.
+// Párování položek: produkt/kód + název → produkt → kód (jen jednoznačný) → název + jednotka.
 // Víc řádků vyúčtování se může sečíst do jedné položky CN (rozdělená položka).
 // Porovnává se celá zakázka: položky všech vyúčtování (etap) se sčítají, rozpad
 // po jednotlivých vyúčtováních je v `poVyu` (klíč = PolozkaVyu.vyuId).
 
 import { bezDiakritiky } from '@/lib/hledani'
 import { cenaPoSleve } from '@/lib/quoteMath'
+import { normKod, normNazevPolozky } from '@/lib/kodyPolozek'
 
 export interface PolozkaCN {
   productId: string | null
@@ -50,7 +51,7 @@ export interface PorovnaniVyuctovani {
 
 const TOLERANCE_KC = 0.5
 const r2 = (n: number) => Math.round(n * 100) / 100
-const normNazev = (s: string) => bezDiakritiky(s).replace(/[^a-z0-9]+/g, ' ').trim()
+const normNazev = normNazevPolozky
 const normJedn = (s: string | null) => bezDiakritiky(s ?? 'ks').replace(/\./g, '').trim() || 'ks'
 const celkemVyu = (v: PolozkaVyu) => v.mnozstvi * cenaPoSleve(v.prodejniCena, v.sleva)
 
@@ -64,30 +65,47 @@ function rozpad(vs: PolozkaVyu[]): RadekPorovnani['poVyu'] {
   return out
 }
 
+type Klic = (p: PolozkaCN | PolozkaVyu) => string | null
+const klicProdukt: Klic = (p) => (p.productId ? `p:${p.productId}` : null)
+const klicKod: Klic = (p) => (normKod(p.kod) ? `k:${normKod(p.kod)}` : null)
+const klicNazev: Klic = (p) => `n:${normNazev(p.nazev)}|${normJedn(p.jednotka)}`
+
 export function porovnejVyuctovaniSCN(cn: PolozkaCN[], vyu: PolozkaVyu[]): PorovnaniVyuctovani {
   const prirazeno: PolozkaVyu[][] = cn.map(() => [])
   const navic: PolozkaVyu[] = []
 
-  const klice: ((p: PolozkaCN | PolozkaVyu) => string | null)[] = [
-    (p) => (p.productId ? `p:${p.productId}` : null),
-    (p) => (p.kod?.trim() ? `k:${p.kod.trim().toLowerCase()}` : null),
-    (p) => `n:${normNazev(p.nazev)}|${normJedn(p.jednotka)}`,
+  // Párování ve fázích přes celé vyúčtování (ne podle pořadí řádků):
+  //  1. stejný produkt/kód A stejný název — nejsilnější shoda
+  //  2. stejný produkt, 3. stejný kód — jen když je klíč v CN jednoznačný
+  //     (všechny položky CN s tím klíčem mají stejný název); jinak kód lže
+  //     (zkopírovaný řádek, přejmenovaná položka z katalogu) a rozhodne název
+  //  4. název + jednotka
+  const kandidati = (klic: Klic, v: PolozkaVyu) => {
+    const kv = klic(v)
+    return kv ? cn.map((c, i) => (klic(c) === kv ? i : -1)).filter((i) => i >= 0) : []
+  }
+  const stejnyNazev = (i: number, v: PolozkaVyu) => klicNazev(cn[i]) === klicNazev(v)
+  const jednoznacny = (idx: number[]) => new Set(idx.map((i) => klicNazev(cn[i]))).size === 1
+  const vyber = (idx: number[]) => (idx.length ? (idx.find((i) => prirazeno[i].length === 0) ?? idx[0]) : -1)
+
+  const faze: ((v: PolozkaVyu) => number)[] = [
+    (v) => vyber(Array.from(new Set([...kandidati(klicProdukt, v), ...kandidati(klicKod, v)])).filter((i) => stejnyNazev(i, v))),
+    (v) => { const k = kandidati(klicProdukt, v); return jednoznacny(k) ? vyber(k) : -1 },
+    (v) => { const k = kandidati(klicKod, v); return jednoznacny(k) ? vyber(k) : -1 },
+    (v) => vyber(kandidati(klicNazev, v)),
   ]
 
-  for (const v of vyu) {
-    let idx = -1
-    for (const klic of klice) {
-      const kv = klic(v)
-      if (!kv) continue
-      const kandidati = cn.map((c, i) => (klic(c) === kv ? i : -1)).filter((i) => i >= 0)
-      if (kandidati.length === 0) continue
-      // přednost má položka CN, ke které ještě nic nepřiřadilo
-      idx = kandidati.find((i) => prirazeno[i].length === 0) ?? kandidati[0]
-      break
+  let zbyva = vyu
+  for (const najdi of faze) {
+    const dalsi: PolozkaVyu[] = []
+    for (const v of zbyva) {
+      const idx = najdi(v)
+      if (idx >= 0) prirazeno[idx].push(v)
+      else dalsi.push(v)
     }
-    if (idx >= 0) prirazeno[idx].push(v)
-    else navic.push(v)
+    zbyva = dalsi
   }
+  navic.push(...zbyva)
 
   const radky: RadekPorovnani[] = []
   cn.forEach((c, i) => {
@@ -115,7 +133,7 @@ export function porovnejVyuctovaniSCN(cn: PolozkaCN[], vyu: PolozkaVyu[]): Porov
   // položky navíc: stejná položka z víc vyúčtování = jeden řádek
   const skupiny = new Map<string, PolozkaVyu[]>()
   for (const v of navic) {
-    const k = klice.map((f) => f(v)).find(Boolean) as string
+    const k = (klicProdukt(v) ?? klicKod(v) ?? '') + '|' + klicNazev(v)
     skupiny.set(k, [...(skupiny.get(k) ?? []), v])
   }
   for (const vs of Array.from(skupiny.values())) {

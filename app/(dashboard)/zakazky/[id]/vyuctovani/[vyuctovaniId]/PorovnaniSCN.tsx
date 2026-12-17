@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button'
 import type { VyuctovaniStav } from '@prisma/client'
 import { cn } from '@/lib/cn'
 import { formatCislo, formatKc } from '@/lib/format'
+import { konfliktyKodu } from '@/lib/kodyPolozek'
 import { porovnejVyuctovaniSCN, type PolozkaCN, type PolozkaVyu, type StavRadku } from '@/lib/porovnaniVyuctovani'
 
 export interface CNProPorovnani {
@@ -56,6 +57,11 @@ export default function PorovnaniSCN({ cn: nabidka, vyuctovani }: Props) {
     celkem: vysledek ? Math.round(vysledek.radky.reduce((s, r) => s + (r.poVyu[v.id]?.celkem ?? 0), 0) * 100) / 100 : 0,
   })), [vyuctovani, vysledek])
   const vice = sloupce.length > 1
+  const spatneKody = useMemo(() => {
+    if (!open || !nabidka) return []
+    const k = konfliktyKodu(nabidka.polozky.map((p, i) => ({ id: String(i), kod: p.kod, nazev: p.nazev })))
+    return Array.from(new Set(Array.from(k.keys()).map((i) => nabidka.polozky[Number(i)].kod?.trim() ?? '')))
+  }, [open, nabidka])
   const hlavickaVyu = (v: (typeof sloupce)[number]) => (
     <>
       <span className={cn('font-mono', v.aktualni && 'font-semibold text-fg')}>{v.cislo}</span>
@@ -85,6 +91,12 @@ export default function PorovnaniSCN({ cn: nabidka, vyuctovani }: Props) {
                 ? <> Sčítají se všechna vyúčtování zakázky ({sloupce.length}) — rozdíl je za celou zakázku.</>
                 : <> Zakázka má zatím jen toto vyúčtování.</>}
             </p>
+
+            {spatneKody.length > 0 && (
+              <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-900 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200">
+                V nabídce má stejný kód víc různých položek ({spatneKody.join(', ')}) — tyhle položky se párují podle názvu. Kód v nabídce oprav.
+              </p>
+            )}
 
             {/* Souhrn */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
